@@ -5,7 +5,14 @@ Prometheus metrics, Loki logs, Jaeger traces and the deploy history, names a lik
 root cause with evidence, and drafts an RCA. It is evaluated by injecting known faults
 into demo services and scoring its answers.
 
-> Status: Milestone 0 (project skeleton). See the milestone plan for what comes next.
+> Status: Milestone 0 done (project skeleton). Next: Milestone 1 (first LLM call).
+
+## Docs
+
+- [`docs/milestones/`](docs/milestones/): one explained write-up per milestone, with diagrams
+  - [M0: Project setup](docs/milestones/M0-project-setup.md)
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): every design decision: why this, why not that
+- [`CLAUDE.md`](CLAUDE.md): current status and rules for AI coding assistants
 
 ## Layout
 
@@ -18,6 +25,7 @@ into demo services and scoring its answers.
 | `eval/`        | Evaluation harness and results                                    |
 | `mcp_servers/` | MCP servers exposing the agent's tools                            |
 | `tests/`       | pytest tests (no live LLM needed)                                 |
+| `docs/`        | Milestone explanations and the decision log                       |
 
 ## Quickstart
 

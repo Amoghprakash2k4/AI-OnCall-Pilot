@@ -1,0 +1,139 @@
+# CLAUDE.md — oncall-copilot
+
+Read this file first in every new session. It says what the project is, where it
+stands, the rules for working on it, and the steps that end each milestone. Keep it current:
+the **Status** section must be updated at the end of every milestone.
+
+## What this project is
+
+An AI agent that investigates production incidents. When a Prometheus alert fires, the
+agent queries metrics (Prometheus), logs (Loki), traces (Jaeger) and deploy history,
+names a likely root cause with evidence, proposes a fix, and drafts an RCA. It is
+evaluated by injecting known faults into three demo services and scoring its answers.
+
+Portfolio project. The owner (Amogh) is a backend engineer (Java/Spring Boot,
+distributed systems, Prometheus/Grafana/OTel) and is **new to LLMs and agents**.
+Explain every LLM-specific concept the first time it appears. The owner must be able to
+explain every file in an interview, so prefer simple, explicit code over clever code.
+
+## Status
+
+| Milestone | Topic | State |
+|---|---|---|
+| M0 | Project setup, config, CI | **Done** (2026-12-16), CI green |
+| M1 | First LLM call, structured output | Next |
+| M2 | Demo services + observability stack | Not started |
+| M3 | Tools + agent loop | Not started |
+| M4 | Fault injection + evaluation | Not started |
+| M5 | MCP servers | Not started |
+| M6 | Remediation with approval, durable runs, Slack | Not started |
+| M7 | README, demo, resume polish | Not started |
+
+**Next step: Milestone 1.** Spec is in "Milestone specs" below.
+
+## Language split
+
+- **Python 3.12**: everything AI: `agent/`, `mcp_servers/`, `eval/`, `faults/`, Slack bot
+  (planned at `agent/slack/`).
+- **Java 17 + Spring Boot 3 + Maven**: the 3 demo services in `services/`
+  (gateway-service -> order-service -> payment-service). They are what breaks.
+- The halves only talk over the network (HTTP, Prometheus/Loki/Jaeger APIs). Python
+  never imports Java and vice versa.
+
+## Layout
+
+```
+pyproject.toml, uv.lock   one Python project at the ROOT; `agent/` is the package
+agent/                    config.py (done); llm/, models.py, tools/, agent.py (coming)
+services/                 Spring Boot services (M2)
+infra/                    docker-compose.yml + Prometheus/Grafana/Loki/Jaeger/OTel config (M2)
+faults/                   fault scenarios + inject.py (M4)
+eval/                     score.py, report.py, results/ (M4)
+mcp_servers/              observability/, deploys/ (M5), remediation/ (M6)
+tests/                    pytest, no live LLM
+docs/milestones/          one explanation doc per milestone (MN-<slug>.md)
+docs/DECISIONS.md         decision log: why this, why not that
+```
+
+## Commands
+
+```bash
+make install   # uv sync -> .venv with Python 3.12
+make test      # uv run pytest
+make lint      # ruff check + ruff format --check (same as CI)
+make format    # auto-fix
+make up/down   # docker compose -f infra/docker-compose.yml (exists from M2)
+```
+
+## Code rules (from the owner's plan; do not break them)
+
+- Small readable modules, type hints, docstrings.
+- **No LangChain / LlamaIndex / agent frameworks.** The agent loop is hand-written.
+- All LLM calls go through one `LLMClient` interface; provider chosen by `LLM_PROVIDER`
+  (GEMINI, GROQ, ANTHROPIC, OPENAI). Keys come from `.env` via `agent.config`, never code.
+- Every network call has a timeout and a clear error.
+- pytest tests for anything that does not need a live LLM (use a `FakeLLMClient`).
+- Each milestone ends with: files created + how they fit together, and an explanation
+  for the owner.
+
+## Steps at the end of each milestone (required)
+
+1. Code + tests; `make lint` and `make test` pass.
+2. Check the milestone's "Done when" criteria on the real machine; report honestly
+   what passed and what was not verified.
+3. Write `docs/milestones/MN-<slug>.md` using the same structure as
+   `docs/milestones/M0-project-setup.md`: goal, what was built, concepts explained for a
+   beginner, **Mermaid diagrams** (architecture/flow/sequence as fits), walkthrough of
+   each file, how to run/verify, what breaks if you remove X, interview questions.
+4. Append new decisions to `docs/DECISIONS.md` (format: context, decision,
+   alternatives rejected and why, consequences). Never rewrite old decisions; if one is
+   reversed, add a new entry that supersedes it.
+5. Update **Status** above and the "Next step" line. Update root README status line.
+6. Commit with message `Milestone N: <topic>` and push to `origin main`
+   (https://github.com/Amoghprakash2k4/AI-OnCall-Pilot). Then check CI.
+
+## Environment problems (read before running anything)
+
+- **Git root:** this folder has its own `.git`. The home directory `/Users/amoghp` is ALSO
+  a git repo (origin = Kirana-Register). Always run git from this folder; never commit
+  from the home repo.
+- **Python version:** the owner's shell exports `UV_PYTHON=/usr/local/bin/python3` (3.13). The
+  Makefile and CI force `UV_PYTHON=3.12`. When running uv by hand, prefix
+  `UV_PYTHON=3.12`.
+- **Commit identity:** the global git identity is the owner's work email. It has been pointed
+  out to them; do not change git author config without explicit approval.
+- **Untracked leftovers:** an old Gradle Spring Initializr skeleton (`build.gradle`,
+  `src/`, `gradlew`, ...) and a stray `.en` file sit in the root, untracked. Never
+  stage them; stage files by explicit path, not `git add .`. The owner may delete them.
+- `gh` CLI is installed but not authenticated; GitHub Actions status can be read from
+  the public API (`api.github.com/repos/Amoghprakash2k4/AI-OnCall-Pilot/actions/runs`).
+- Never print `.env` contents or API keys.
+
+## Milestone specs (summary; the owner has the full prompts)
+
+**M1: first LLM call.** `agent/llm/base.py` (abstract `LLMClient.generate(system,
+messages, tools, response_schema) -> LLMResponse` with text, tool_calls, input/output
+tokens, latency_ms); `agent/llm/gemini.py` (google-genai SDK), `agent/llm/groq.py`
+(OpenAI-compatible API), `agent/llm/factory.py`; retries with exponential backoff on 429/5xx, 60s
+timeout, clear free-tier rate-limit error; `agent/models.py` (`Alert`, `Diagnosis` with
+category enum bad_deploy/db_slow/downstream_failure/resource_exhaustion/config_error/
+unknown, confidence 0-1, evidence, suggested_fix, fix_risk low/medium/high);
+`agent/diagnose_v1.py` (SRE system prompt, only use given evidence, "unknown" + low
+confidence when weak, JSON validated by Pydantic, one retry with the validation error);
+`examples/` with 3 incidents (alert + 20 log lines) and CLI
+`python -m agent.diagnose_v1 examples/db_timeout.json`; log every call to
+`logs/llm_calls.jsonl`; tests with `FakeLLMClient`. Explain: messages, tokens,
+temperature, JSON mode, the system prompt, invalid-JSON handling.
+
+**M2: demo system.** 3 Spring Boot services (Resilience4j timeouts + circuit
+breaker), OTel Java agent traces, Micrometer metrics, JSON logs with traceId/spanId,
+`GET /version` from `VERSION` env; `infra/docker-compose.yml` with Postgres, Prometheus,
+Grafana (dashboard per service), Loki+Promtail, Jaeger, OTel Collector; alert rules
+HighErrorRate/HighLatency/ServiceDown; `deploys/history.jsonl` + `scripts/deploy.sh`;
+k6/Locust load ~20 req/s.
+
+**M3: tools + agent loop.** **M4: fault injection + eval (10 scenarios x 5 runs, LLM
+judge).** **M5: MCP servers (read-only), `--tools=local|mcp`.** **M6: remediation server
+with allow-list, approval, idempotency, audit log; SQLite checkpoints; Slack Bolt Socket
+Mode; RCA drafts; fix_resolved eval.** **M7: README, GIF, Mermaid architecture, demo
+script, resume numbers.**
