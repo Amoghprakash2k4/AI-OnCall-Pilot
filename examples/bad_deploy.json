@@ -1,0 +1,35 @@
+{
+  "alert": {
+    "name": "HighErrorRate",
+    "service": "order-service",
+    "severity": "critical",
+    "started_at": "2026-12-16T16:46:00Z",
+    "description": "5xx rate of POST /orders on order-service is 31% (threshold 5%) for 1m"
+  },
+  "expected": {
+    "category": "bad_deploy",
+    "service": "order-service"
+  },
+  "log_lines": [
+    "2026-12-16T16:40:12.004Z INFO  order-service [traceId=-] c.d.order.OrderController - POST /orders customerId=901 completed in 77ms",
+    "2026-12-16T16:42:30.551Z INFO  order-service [traceId=-] o.s.b.SpringApplication - Shutting down order-service (version=2.2.1) for redeploy",
+    "2026-12-16T16:42:48.120Z INFO  order-service [traceId=-] c.d.order.OrderServiceApplication - Starting OrderServiceApplication v2.3.0 using Java 17.0.13",
+    "2026-12-16T16:42:51.877Z INFO  order-service [traceId=-] c.d.order.config.FeatureFlags - Feature 'coupon-discounts-v2' = ENABLED",
+    "2026-12-16T16:42:53.030Z INFO  order-service [traceId=-] c.d.order.OrderServiceApplication - Started OrderServiceApplication in 4.9 seconds (version=2.3.0)",
+    "2026-12-16T16:43:10.402Z INFO  order-service [traceId=a001] c.d.order.OrderController - POST /orders customerId=4410 completed in 81ms",
+    "2026-12-16T16:43:12.118Z ERROR order-service [traceId=a002] c.d.order.OrderController - Unhandled exception for POST /orders customerId=3312",
+    "2026-12-16T16:43:12.119Z ERROR order-service [traceId=a002] java.lang.NullPointerException: Cannot invoke \"java.math.BigDecimal.multiply(java.math.BigDecimal)\" because \"coupon.rate\" is null",
+    "2026-12-16T16:43:12.119Z ERROR order-service [traceId=a002]     at c.d.order.pricing.DiscountCalculator.applyCoupon(DiscountCalculator.java:58)",
+    "2026-12-16T16:43:12.120Z ERROR order-service [traceId=a002]     at c.d.order.OrderService.create(OrderService.java:112)",
+    "2026-12-16T16:43:15.640Z INFO  payment-service [traceId=a003] c.d.payment.PaymentController - charge ok orderId=71002 amount=30.00 in 55ms",
+    "2026-12-16T16:43:20.008Z INFO  order-service [traceId=-] c.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Pool stats (total=10, active=1, idle=9, waiting=0)",
+    "2026-12-16T16:43:33.701Z ERROR order-service [traceId=a004] java.lang.NullPointerException: Cannot invoke \"java.math.BigDecimal.multiply(java.math.BigDecimal)\" because \"coupon.rate\" is null",
+    "2026-12-16T16:43:33.702Z ERROR order-service [traceId=a004]     at c.d.order.pricing.DiscountCalculator.applyCoupon(DiscountCalculator.java:58)",
+    "2026-12-16T16:43:47.090Z INFO  order-service [traceId=a005] c.d.order.OrderController - POST /orders customerId=5120 completed in 69ms",
+    "2026-12-16T16:44:02.318Z ERROR order-service [traceId=a006] java.lang.NullPointerException: Cannot invoke \"java.math.BigDecimal.multiply(java.math.BigDecimal)\" because \"coupon.rate\" is null",
+    "2026-12-16T16:44:02.320Z ERROR gateway-service [traceId=a006] c.d.gateway.OrderClient - POST /orders -> 500 from order-service in 22ms",
+    "2026-12-16T16:44:30.510Z INFO  payment-service [traceId=-] c.d.payment.HealthIndicator - GET /actuator/health UP",
+    "2026-12-16T16:44:51.774Z ERROR order-service [traceId=a007] java.lang.NullPointerException: Cannot invoke \"java.math.BigDecimal.multiply(java.math.BigDecimal)\" because \"coupon.rate\" is null",
+    "2026-12-16T16:45:10.006Z INFO  order-service [traceId=a008] c.d.order.OrderController - POST /orders customerId=6001 completed in 74ms"
+  ]
+}

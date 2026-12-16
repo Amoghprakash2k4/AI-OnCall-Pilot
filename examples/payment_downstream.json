@@ -1,0 +1,35 @@
+{
+  "alert": {
+    "name": "HighErrorRate",
+    "service": "gateway-service",
+    "severity": "critical",
+    "started_at": "2026-12-16T14:21:00Z",
+    "description": "5xx rate of POST /api/orders on gateway-service is 38% (threshold 5%) for 1m"
+  },
+  "expected": {
+    "category": "downstream_failure",
+    "service": "payment-service"
+  },
+  "log_lines": [
+    "2026-12-16T14:18:02.310Z INFO  gateway-service [traceId=11aa] c.d.gateway.OrderClient - POST /orders -> 201 in 140ms",
+    "2026-12-16T14:18:40.551Z INFO  payment-service [traceId=-] c.d.payment.config.DelayConfig - Simulated processing delay changed: 50ms -> 4000ms",
+    "2026-12-16T14:19:05.120Z WARN  order-service [traceId=22bb] c.d.order.PaymentClient - Call to payment-service POST /charge took 2004ms (timeout 2000ms)",
+    "2026-12-16T14:19:05.121Z ERROR order-service [traceId=22bb] c.d.order.PaymentClient - io.github.resilience4j.timelimiter: TimeoutException: Did not observe any item or terminal signal within 2000ms in 'payment'",
+    "2026-12-16T14:19:05.140Z ERROR gateway-service [traceId=22bb] c.d.gateway.OrderClient - POST /orders -> 502 from order-service in 2140ms",
+    "2026-12-16T14:19:09.003Z INFO  payment-service [traceId=22bb] c.d.payment.PaymentController - charge ok orderId=50110 amount=19.99 in 4003ms",
+    "2026-12-16T14:19:30.418Z ERROR order-service [traceId=33cc] c.d.order.PaymentClient - TimeoutException: Did not observe any item or terminal signal within 2000ms in 'payment'",
+    "2026-12-16T14:19:44.902Z INFO  order-service [traceId=-] c.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Pool stats (total=10, active=2, idle=8, waiting=0)",
+    "2026-12-16T14:20:01.227Z ERROR order-service [traceId=44dd] c.d.order.PaymentClient - TimeoutException: Did not observe any item or terminal signal within 2000ms in 'payment'",
+    "2026-12-16T14:20:12.660Z WARN  order-service [traceId=-] i.g.r.circuitbreaker.CircuitBreaker - CircuitBreaker 'payment' changed state from CLOSED to OPEN (failure rate 62.5% > threshold 50%)",
+    "2026-12-16T14:20:12.900Z ERROR order-service [traceId=55ee] c.d.order.PaymentClient - CallNotPermittedException: CircuitBreaker 'payment' is OPEN and does not permit further calls",
+    "2026-12-16T14:20:12.910Z ERROR gateway-service [traceId=55ee] c.d.gateway.OrderClient - POST /orders -> 502 from order-service in 31ms",
+    "2026-12-16T14:20:20.044Z INFO  order-service [traceId=-] c.d.order.repo.OrderRepository - INSERT INTO orders completed in 4ms",
+    "2026-12-16T14:20:31.300Z ERROR order-service [traceId=66ff] c.d.order.PaymentClient - CallNotPermittedException: CircuitBreaker 'payment' is OPEN and does not permit further calls",
+    "2026-12-16T14:20:42.661Z WARN  order-service [traceId=-] i.g.r.circuitbreaker.CircuitBreaker - CircuitBreaker 'payment' changed state from OPEN to HALF_OPEN",
+    "2026-12-16T14:20:44.701Z ERROR order-service [traceId=77a0] c.d.order.PaymentClient - TimeoutException: Did not observe any item or terminal signal within 2000ms in 'payment'",
+    "2026-12-16T14:20:44.702Z WARN  order-service [traceId=-] i.g.r.circuitbreaker.CircuitBreaker - CircuitBreaker 'payment' changed state from HALF_OPEN to OPEN",
+    "2026-12-16T14:20:48.705Z INFO  payment-service [traceId=77a0] c.d.payment.PaymentController - charge ok orderId=50131 amount=7.50 in 4002ms",
+    "2026-12-16T14:20:55.010Z INFO  gateway-service [traceId=-] c.d.gateway.HealthIndicator - GET /actuator/health UP",
+    "2026-12-16T14:20:59.512Z ERROR gateway-service [traceId=88b1] c.d.gateway.OrderClient - POST /orders -> 502 from order-service in 28ms"
+  ]
+}

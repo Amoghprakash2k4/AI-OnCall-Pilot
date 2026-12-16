@@ -21,15 +21,25 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 | Milestone | Topic | State |
 |---|---|---|
 | M0 | Project setup, config, CI | **Done** (2026-12-16), CI green |
-| M1 | First LLM call, structured output | Next |
-| M2 | Demo services + observability stack | Not started |
+| M1 | First LLM call, structured output | **Done** (2026-12-16): Gemini live 4/4; Groq only mocked (no key) |
+| M2 | Demo services + observability stack | Next |
 | M3 | Tools + agent loop | Not started |
 | M4 | Fault injection + evaluation | Not started |
 | M5 | MCP servers | Not started |
 | M6 | Remediation with approval, durable runs, Slack | Not started |
 | M7 | README, demo, resume polish | Not started |
 
-**Next step: Milestone 1.** Spec is in "Milestone specs" below.
+**Next step: Milestone 2** (demo services + observability). Spec in "Milestone specs" below.
+
+Open items carried forward from M1 (see docs/milestones/M1-first-llm-call.md §8):
+- Groq adapter not verified live; needs `GROQ_API_KEY` in `.env`.
+- The owner's `.env` may still contain `LLM_MODEL=gemini-2.5-flash` (retired, 404). It must be
+  blank or `gemini-3.5-flash`. Do not edit `.env` yourself; tell the owner.
+- M3: Gemini 3 function calling needs "thought signatures" sent back with tool calls.
+  `Message` has no field for provider data yet. Add one before the agent loop.
+- M3: Gemini can't combine JSON mode with tools; the final Diagnosis in the agent loop
+  needs another mechanism (e.g. a `submit_diagnosis` tool or a final tool-less call).
+- M4: compare temperature 0.1 vs 1.0 for Gemini 3.x (D-018); check confidence calibration.
 
 ## Language split
 
@@ -44,7 +54,9 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 
 ```
 pyproject.toml, uv.lock   one Python project at the ROOT; `agent/` is the package
-agent/                    config.py (done); llm/, models.py, tools/, agent.py (coming)
+agent/                    config.py, llm/ (interface, gemini, groq, retry, call_log, fake,
+                          factory), models.py, diagnose_v1.py; tools/, agent.py (M3)
+examples/                 4 hand-written incidents for diagnose_v1 (alert + 20 log lines)
 services/                 Spring Boot services (M2)
 infra/                    docker-compose.yml + Prometheus/Grafana/Loki/Jaeger/OTel config (M2)
 faults/                   fault scenarios + inject.py (M4)
@@ -63,6 +75,8 @@ make test      # uv run pytest
 make lint      # ruff check + ruff format --check (same as CI)
 make format    # auto-fix
 make up/down   # docker compose -f infra/docker-compose.yml (exists from M2)
+UV_PYTHON=3.12 uv run python -m agent.diagnose_v1 examples/db_timeout.json   # live LLM call
+# every LLM call is logged to logs/llm_calls.jsonl (git-ignored)
 ```
 
 ## Code rules (from the owner's plan; do not break them)

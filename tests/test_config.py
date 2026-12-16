@@ -3,26 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from agent.config import LLMProvider, Settings
-
-ENV_VARS = [
-    "LLM_PROVIDER",
-    "LLM_MODEL",
-    "GEMINI_API_KEY",
-    "GROQ_API_KEY",
-    "ANTHROPIC_API_KEY",
-    "OPENAI_API_KEY",
-    "PROMETHEUS_URL",
-    "LOKI_URL",
-    "JAEGER_URL",
-]
-
-
-@pytest.fixture(autouse=True)
-def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make each test independent of the developer's shell and .env file."""
-    for name in ENV_VARS:
-        monkeypatch.delenv(name, raising=False)
+from agent.config import DEFAULT_MODELS, LLMProvider, Settings
 
 
 def load(**env: str) -> Settings:
@@ -60,3 +41,9 @@ def test_missing_key_gives_clear_error() -> None:
 def test_invalid_provider_rejected() -> None:
     with pytest.raises(ValidationError):
         load(llm_provider="GEMNI")
+
+
+def test_model_defaults_follow_provider() -> None:
+    assert load(llm_provider="GROQ").model_name == DEFAULT_MODELS[LLMProvider.GROQ]
+    assert load(llm_provider="GROQ", llm_model="").model_name == DEFAULT_MODELS[LLMProvider.GROQ]
+    assert load(llm_model="my-model").model_name == "my-model"

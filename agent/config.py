@@ -16,6 +16,7 @@ Usage:
 
 from enum import StrEnum
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import AnyHttpUrl, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -29,6 +30,14 @@ class LLMProvider(StrEnum):
     ANTHROPIC = "ANTHROPIC"
     OPENAI = "OPENAI"
 
+
+# Model used when LLM_MODEL is not set, so switching LLM_PROVIDER alone is enough.
+DEFAULT_MODELS: dict[LLMProvider, str] = {
+    LLMProvider.GEMINI: "gemini-3.5-flash",
+    LLMProvider.GROQ: "llama-3.3-70b-versatile",
+    LLMProvider.ANTHROPIC: "claude-sonnet-5-5",
+    LLMProvider.OPENAI: "gpt-5-mini",
+}
 
 # Which settings field holds the API key for each provider.
 _KEY_FIELD: dict[LLMProvider, str] = {
@@ -50,7 +59,10 @@ class Settings(BaseSettings):
 
     # --- LLM ---
     llm_provider: LLMProvider = LLMProvider.GEMINI
-    llm_model: str = Field(default="gemini-2.5-flash", min_length=1)
+    llm_model: str | None = None  # None/blank -> DEFAULT_MODELS[llm_provider]
+    llm_timeout_seconds: float = Field(default=60.0, gt=0)
+    llm_max_attempts: int = Field(default=4, ge=1, le=10)  # 1 = no retries
+    llm_log_path: Path = Path("logs/llm_calls.jsonl")
 
     # SecretStr hides the value in repr/str/logs, so printing settings never leaks a key.
     gemini_api_key: SecretStr | None = None
@@ -73,7 +85,14 @@ class Settings(BaseSettings):
             value: SecretStr | None = getattr(self, field)
             if value is not None and not value.get_secret_value().strip():
                 setattr(self, field, None)
+        if self.llm_model is not None and not self.llm_model.strip():
+            self.llm_model = None
         return self
+
+    @property
+    def model_name(self) -> str:
+        """The model to call: LLM_MODEL if set, else the provider's default."""
+        return self.llm_model or DEFAULT_MODELS[self.llm_provider]
 
     def api_key_for(self, provider: LLMProvider | None = None) -> str:
         """Return the API key for `provider` (default: the configured one).

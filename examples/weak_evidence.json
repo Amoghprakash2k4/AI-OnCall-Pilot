@@ -1,0 +1,35 @@
+{
+  "alert": {
+    "name": "HighLatency",
+    "service": "gateway-service",
+    "severity": "warning",
+    "started_at": "2026-12-16T19:11:00Z",
+    "description": "p99 latency of GET /api/orders on gateway-service is 1.4s (threshold 1s) for 1m"
+  },
+  "expected": {
+    "category": "unknown",
+    "service": null
+  },
+  "log_lines": [
+    "2026-12-16T19:08:01.220Z INFO  gateway-service [traceId=c001] c.d.gateway.OrderClient - GET /orders -> 200 in 120ms",
+    "2026-12-16T19:08:14.501Z INFO  order-service [traceId=c002] c.d.order.OrderController - GET /orders customerId=12 completed in 95ms",
+    "2026-12-16T19:08:30.004Z WARN  gateway-service [traceId=-] o.s.c.DeprecationLogger - Property 'spring.mvc.pathmatch.use-suffix-pattern' is deprecated",
+    "2026-12-16T19:08:44.118Z INFO  gateway-service [traceId=c003] c.d.gateway.OrderClient - GET /orders -> 200 in 310ms",
+    "2026-12-16T19:09:02.660Z INFO  payment-service [traceId=-] c.d.payment.HealthIndicator - GET /actuator/health UP",
+    "2026-12-16T19:09:10.093Z INFO  gateway-service [traceId=c004] c.d.gateway.OrderClient - GET /orders -> 200 in 1210ms",
+    "2026-12-16T19:09:11.400Z INFO  order-service [traceId=c004] c.d.order.OrderController - GET /orders customerId=88 completed in 102ms",
+    "2026-12-16T19:09:25.882Z INFO  gateway-service [traceId=-] c.d.gateway.metrics.JvmReporter - heap used 61%",
+    "2026-12-16T19:09:40.217Z INFO  gateway-service [traceId=c005] c.d.gateway.OrderClient - GET /orders -> 200 in 140ms",
+    "2026-12-16T19:09:55.031Z WARN  gateway-service [traceId=-] c.d.gateway.ratelimit.Bucket - client 10.0.3.7 near rate limit (90/100 per min)",
+    "2026-12-16T19:10:05.774Z INFO  order-service [traceId=c006] c.d.order.OrderController - GET /orders customerId=401 completed in 88ms",
+    "2026-12-16T19:10:06.300Z INFO  gateway-service [traceId=c006] c.d.gateway.OrderClient - GET /orders -> 200 in 1380ms",
+    "2026-12-16T19:10:20.010Z INFO  gateway-service [traceId=-] c.d.gateway.HealthIndicator - GET /actuator/health UP",
+    "2026-12-16T19:10:31.909Z INFO  gateway-service [traceId=c007] c.d.gateway.OrderClient - GET /orders -> 200 in 150ms",
+    "2026-12-16T19:10:44.420Z WARN  gateway-service [traceId=-] o.a.c.c.C.[Tomcat].[localhost] - Session cleanup took 15ms",
+    "2026-12-16T19:10:52.006Z INFO  order-service [traceId=-] c.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Pool stats (total=10, active=1, idle=9, waiting=0)",
+    "2026-12-16T19:11:01.330Z INFO  gateway-service [traceId=c008] c.d.gateway.OrderClient - GET /orders -> 200 in 1290ms",
+    "2026-12-16T19:11:02.118Z INFO  order-service [traceId=c008] c.d.order.OrderController - GET /orders customerId=230 completed in 91ms",
+    "2026-12-16T19:11:15.640Z INFO  payment-service [traceId=-] c.d.payment.HealthIndicator - GET /actuator/health UP",
+    "2026-12-16T19:11:30.502Z INFO  gateway-service [traceId=c009] c.d.gateway.OrderClient - GET /orders -> 200 in 135ms"
+  ]
+}

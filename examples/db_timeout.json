@@ -1,0 +1,35 @@
+{
+  "alert": {
+    "name": "HighLatency",
+    "service": "gateway-service",
+    "severity": "critical",
+    "started_at": "2026-12-16T10:04:00Z",
+    "description": "p99 latency of POST /api/orders on gateway-service is 9.2s (threshold 1s) for 1m"
+  },
+  "expected": {
+    "category": "db_slow",
+    "service": "order-service"
+  },
+  "log_lines": [
+    "2026-12-16T10:01:58.112Z INFO  order-service [traceId=a1f3] c.d.order.OrderController - POST /orders customerId=4411 completed in 84ms",
+    "2026-12-16T10:02:03.540Z INFO  payment-service [traceId=a1f3] c.d.payment.PaymentController - charge ok orderId=99812 amount=42.10 in 61ms",
+    "2026-12-16T10:02:20.004Z INFO  order-service [traceId=-] c.d.order.jobs.ReportJob - Starting nightly-style sales report backfill for range 2025-01-01..2026-12-15",
+    "2026-12-16T10:02:21.330Z WARN  order-service [traceId=-] o.h.engine.jdbc.spi.SqlExceptionHelper - Slow query 4120ms: UPDATE orders SET report_flag = true WHERE created_at < '2026-12-15'",
+    "2026-12-16T10:02:31.871Z WARN  order-service [traceId=b7c2] c.d.order.repo.OrderRepository - Slow query 6512ms: INSERT INTO orders (customer_id, total, status) VALUES (?, ?, ?)",
+    "2026-12-16T10:02:33.002Z INFO  postgres [traceId=-] LOG: process 3121 still waiting for RowExclusiveLock on relation 16402 of database 16384 after 1000.042 ms",
+    "2026-12-16T10:02:33.003Z INFO  postgres [traceId=-] DETAIL: Process holding the lock: 2990. Wait queue: 3121, 3125, 3130, 3141.",
+    "2026-12-16T10:02:40.218Z WARN  order-service [traceId=c991] com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Pool stats (total=10, active=10, idle=0, waiting=14)",
+    "2026-12-16T10:02:44.509Z WARN  gateway-service [traceId=c991] c.d.gateway.OrderClient - Call to order-service POST /orders took 8800ms",
+    "2026-12-16T10:02:51.660Z ERROR order-service [traceId=d104] o.h.engine.jdbc.spi.SqlExceptionHelper - ERROR: canceling statement due to statement timeout",
+    "2026-12-16T10:02:51.661Z ERROR order-service [traceId=d104] c.d.order.OrderController - Failed to create order customerId=1290: could not execute statement; SQL [n/a]",
+    "2026-12-16T10:02:58.030Z INFO  payment-service [traceId=e550] c.d.payment.PaymentController - charge ok orderId=99815 amount=12.00 in 58ms",
+    "2026-12-16T10:03:05.402Z ERROR order-service [traceId=f21a] com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Connection is not available, request timed out after 30001ms (total=10, active=10, idle=0, waiting=21)",
+    "2026-12-16T10:03:05.410Z ERROR order-service [traceId=f21a] c.d.order.OrderController - Failed to create order customerId=7781: Unable to acquire JDBC Connection",
+    "2026-12-16T10:03:06.120Z WARN  gateway-service [traceId=f21a] c.d.gateway.OrderClient - Call to order-service POST /orders took 30150ms, returning 503",
+    "2026-12-16T10:03:12.777Z INFO  postgres [traceId=-] LOG: process 3150 still waiting for RowExclusiveLock on relation 16402 of database 16384 after 1000.118 ms",
+    "2026-12-16T10:03:20.090Z INFO  gateway-service [traceId=-] c.d.gateway.HealthIndicator - GET /actuator/health UP",
+    "2026-12-16T10:03:33.415Z WARN  order-service [traceId=-] o.h.engine.jdbc.spi.SqlExceptionHelper - Slow query 71240ms: UPDATE orders SET report_flag = true WHERE created_at < '2026-12-15' (still running)",
+    "2026-12-16T10:03:41.009Z INFO  payment-service [traceId=-] c.d.payment.HealthIndicator - GET /actuator/health UP",
+    "2026-12-16T10:03:55.886Z ERROR order-service [traceId=a902] com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=26)"
+  ]
+}

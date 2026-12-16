@@ -5,12 +5,13 @@ Prometheus metrics, Loki logs, Jaeger traces and the deploy history, names a lik
 root cause with evidence, and drafts an RCA. It is evaluated by injecting known faults
 into demo services and scoring its answers.
 
-> Status: Milestone 0 done (project skeleton). Next: Milestone 1 (first LLM call).
+> Status: Milestone 1 done (first LLM call, structured output). Next: Milestone 2 (demo services).
 
 ## Docs
 
 - [`docs/milestones/`](docs/milestones/): one explained write-up per milestone, with diagrams
   - [M0: Project setup](docs/milestones/M0-project-setup.md)
+  - [M1: First LLM call with structured output](docs/milestones/M1-first-llm-call.md)
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): every design decision: why this, why not that
 - [`CLAUDE.md`](CLAUDE.md): current status and rules for AI coding assistants
 
@@ -34,6 +35,7 @@ cp .env.example .env      # then fill in GEMINI_API_KEY (free at aistudio.google
 make install              # creates .venv with Python 3.12 via uv
 make test                 # runs pytest
 make lint                 # ruff lint + format check
+uv run python -m agent.diagnose_v1 examples/db_timeout.json   # diagnose an incident
 make up / make down       # start/stop the docker-compose stack (from Milestone 2)
 ```
 
