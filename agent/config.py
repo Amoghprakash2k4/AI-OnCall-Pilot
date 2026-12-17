@@ -86,6 +86,18 @@ class Settings(BaseSettings):
     agent_max_tokens: int = Field(default=200_000, ge=1_000)  # input+output, all steps
     agent_runs_dir: Path = Path("agent/runs")
 
+    # --- Incidents, approvals, remediation (Milestone 6) ---
+    incident_db_path: Path = Path("agent/state/oncall.db")  # SQLite, git-ignored
+    remediation_policy_path: Path = Path("mcp_servers/remediation/policy.yaml")
+    incident_dir: Path = Path("incidents")  # RCA drafts, git-ignored
+    watch_interval_seconds: float = Field(default=15.0, gt=0)  # how often to poll alerts
+    verify_timeout_seconds: float = Field(default=420.0, gt=0)  # wait for alerts to clear
+    slack_bot_token: SecretStr | None = None  # xoxb-...
+    slack_app_token: SecretStr | None = None  # xapp-... (Socket Mode)
+    slack_channel_id: str | None = None  # e.g. C0123456789
+    # Comma-separated Slack user IDs allowed to approve actions; blank = anyone in the channel.
+    slack_approver_ids: str = ""
+
     @model_validator(mode="after")
     def _strip_empty_keys(self) -> "Settings":
         """Treat `GEMINI_API_KEY=` (blank, as in .env.example) the same as unset."""
@@ -95,6 +107,12 @@ class Settings(BaseSettings):
                 setattr(self, field, None)
         if self.llm_model is not None and not self.llm_model.strip():
             self.llm_model = None
+        for field in ("slack_bot_token", "slack_app_token"):
+            value = getattr(self, field)
+            if value is not None and not value.get_secret_value().strip():
+                setattr(self, field, None)
+        if self.slack_channel_id is not None and not self.slack_channel_id.strip():
+            self.slack_channel_id = None
         return self
 
     @property

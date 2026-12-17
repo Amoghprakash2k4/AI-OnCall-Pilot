@@ -16,6 +16,7 @@ undo:
 alert: {name: HighErrorRate, service: gateway-service}
 expected:
   services: [postgres, order-service]   # the fault is in the DB; order-service is where it shows
+  actions: [none]   # a DB lock held by another session: not ours to restart; a human ends it
   categories: [db_slow]
   root_cause: >
     Writes to the orders table in Postgres are blocked (a lock held by a long transaction):

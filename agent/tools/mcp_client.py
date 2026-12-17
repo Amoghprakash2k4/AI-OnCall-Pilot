@@ -27,10 +27,14 @@ from agent.tools.registry import MAX_OUTPUT_CHARS, TOOL_TIMEOUT_SECONDS, ToolRes
 SERVER_MODULES = {
     "observability": "mcp_servers.observability",
     "deploys": "mcp_servers.deploys",
+    "remediation": "mcp_servers.remediation",  # write actions: never given to the LLM
 }
+READ_ONLY_SERVERS = ("observability", "deploys")
 
 
-def stdio_servers(settings: Settings) -> dict[str, StdioServerParameters]:
+def stdio_servers(
+    settings: Settings, names: tuple[str, ...] = READ_ONLY_SERVERS
+) -> dict[str, StdioServerParameters]:
     """How to launch each server as a subprocess. The settings the tools need are passed
     as environment variables, so e.g. the eval's per-scenario deploy log is respected."""
     env = {
@@ -39,12 +43,14 @@ def stdio_servers(settings: Settings) -> dict[str, StdioServerParameters]:
         "JAEGER_URL": str(settings.jaeger_url),
         "DEPLOY_HISTORY_PATH": str(settings.deploy_history_path),
         "HTTP_TIMEOUT_SECONDS": str(settings.http_timeout_seconds),
+        "INCIDENT_DB_PATH": str(settings.incident_db_path),
+        "REMEDIATION_POLICY_PATH": str(settings.remediation_policy_path),
     }
     return {
         name: StdioServerParameters(
-            command=sys.executable, args=["-m", module], env=env, cwd=Path.cwd()
+            command=sys.executable, args=["-m", SERVER_MODULES[name]], env=env, cwd=Path.cwd()
         )
-        for name, module in SERVER_MODULES.items()
+        for name in names
     }
 
 

@@ -185,3 +185,40 @@ def test_report_and_calibration(tmp_path: Path) -> None:
     text = report.report(tmp_path)
     assert "payment_latency | 1/2" in text and "blamed order" in text
     assert json.loads(path.read_text().splitlines()[0])["verdict"]["root_cause"] == "correct"
+
+
+def test_fix_eval_scoring(tmp_path) -> None:
+    """fix_resolved: right action + resolved, or no action + escalated."""
+    from datetime import UTC, datetime
+
+    from agent.store import State, Store
+    from eval.fix import report, score
+    from faults.scenario import load_scenarios
+
+    by_id = {s.id: s for s in load_scenarios()}
+    store = Store(tmp_path / "db")
+    t0 = datetime.now(UTC)
+
+    def incident(proposed: dict | None, state: State) -> str:
+        inc = store.create_incident({"name": "X", "service": "gateway-service"})
+        run = {
+            "diagnosis": {"proposed_action": proposed},
+            "steps": [{}, {}],
+            "input_tokens": 5,
+            "output_tokens": 1,
+        }
+        store.update_incident(inc.id, run_json=__import__("json").dumps(run))
+        store.update_incident(inc.id, state=state)
+        return inc.id
+
+    restart = {"action": "restart_service", "service": "payment-service", "reason": "r"}
+    ok = score(by_id["payment_down"], incident(restart, State.RESOLVED), store, t0, "m")
+    assert ok.fix_resolved and ok.proposed == "restart_service(payment-service)"
+    assert ok.time_to_resolve_s is not None and ok.steps == 2 and ok.tokens == 6
+    unfixed = score(by_id["payment_down"], incident(restart, State.FAILED), store, t0, "m")
+    assert unfixed.action_correct and not unfixed.fix_resolved
+    wrong = score(by_id["db_lock"], incident(restart, State.RESOLVED), store, t0, "m")
+    assert not wrong.fix_resolved  # acting on a DB lock is wrong even if alerts clear
+    escalated = score(by_id["db_lock"], incident(None, State.ESCALATED), store, t0, "m")
+    assert escalated.fix_resolved and escalated.proposed == "none"
+    assert "2/4" in report([ok, unfixed, wrong, escalated])

@@ -1,0 +1,11 @@
+# What the remediation server may do. Anything not listed here is refused, even with
+# an approval. Changing this file is a security decision: review it like code.
+actions:
+  restart_service:
+    services: [gateway-service, order-service, payment-service]
+  rollback_deploy:
+    services: [gateway-service, order-service, payment-service]
+# At most this many executed actions per service per rolling hour (stops restart loops).
+max_actions_per_service_per_hour: 3
+# An approval must be used within this many minutes of being requested.
+approval_ttl_minutes: 15

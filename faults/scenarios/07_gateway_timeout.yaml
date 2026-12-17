@@ -13,6 +13,7 @@ undo:
 alert: {name: HighErrorRate, service: gateway-service}
 expected:
   services: [gateway-service]
+  actions: ["rollback_deploy(gateway-service)"]
   categories: [config_error]
   root_cause: >
     gateway-service was deployed with ORDER_TIMEOUT_MS=40, shorter than a normal order

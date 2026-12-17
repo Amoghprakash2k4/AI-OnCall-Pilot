@@ -26,11 +26,28 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 | M3 | Tools + agent loop | **Done** (2026-12-17): live 2/2 faults diagnosed (6 and 3 steps) |
 | M4 | Fault injection + evaluation | **Done** (2026-12-17): 50 runs, 100% service, 64% correct (68% audited) |
 | M5 | MCP servers | **Done** (2026-12-17): read-only servers, `--tools=local|mcp`, live parity |
-| M6 | Remediation with approval, durable runs, Slack | Next |
-| M7 | README, demo, resume polish | Not started |
+| M6 | Remediation with approval, durable runs, Slack | **Done** (2026-12-17): fix_resolved 7/10, 0 wrong actions; Slack untested live |
+| M7 | README, demo, resume polish | Next |
 
-**Next step: Milestone 6** (remediation server with allow-list + approval + idempotency +
-audit log; SQLite checkpoints; Slack Bolt Socket Mode; RCA drafts; fix_resolved eval).
+**Next step: Milestone 7** (README with architecture Mermaid + numbers, demo GIF, demo
+script, resume bullets). Before that, if the owner has created the Slack app: `make slack`
+live check (setup agent/slack/README.md).
+
+From M6 (details: docs/milestones/M6-remediation-and-slack.md):
+- Workflow `agent/incident.py` (IncidentRunner state machine; CLI run/watch/resume/approve/
+  reject/list/show; make incident/watch/approve/reject/incidents/slack/eval-fix). State in
+  SQLite `agent/store.py` (agent/state/oncall.db, git-ignored): incidents (checkpointed
+  RunRecord), approvals, executions (idempotency), audit.
+- The LLM only proposes `Diagnosis.proposed_action` (2 actions x 3 services). The remediation
+  MCP server `mcp_servers/remediation` (policy.yaml allow-list, rate limit 3/service/hour,
+  single-use 15-min approvals, idempotency key `<incident>/<approval>`) is never given to
+  the agent; `stdio_servers()` defaults to the read-only servers.
+- `investigate(checkpoint=, resume=)` resumes from a saved RunRecord.
+- Slack: `agent/slack/` (Bolt Socket Mode). Needs SLACK_BOT_TOKEN, SLACK_APP_TOKEN,
+  SLACK_CHANNEL_ID (+ optional SLACK_APPROVER_IDS) in the owner's .env. Not verified live.
+- fix_resolved eval: `eval/fix.py`, expected actions in each scenario's `expected.actions`;
+  results in eval/results/fix-flash-lite/fix_report.md: 7/10; misses = agent escalated instead
+  of restarting for live-setting/CPU faults (too cautious, never a wrong action).
 
 From M5 (details: docs/milestones/M5-mcp-servers.md):
 - MCP SDK `mcp` 2.3 (API differs from 1.x: `mcp.Client(target)`, low-level

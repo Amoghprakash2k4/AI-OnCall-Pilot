@@ -58,4 +58,9 @@ agent/runs/*.json
 # and report.md are committed as the evidence.
 eval/results/*/runs/
 eval/results/*/deploys/
+eval/results/*/state/
 eval/results/*/results.before-rejudge.jsonl
+
+# M6: incident database (SQLite) and RCA drafts
+agent/state/
+incidents/

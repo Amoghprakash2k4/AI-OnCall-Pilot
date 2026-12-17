@@ -7,6 +7,7 @@ are part of that schema, so the model reads them. Write them as instructions.
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -63,6 +64,25 @@ class Alert(BaseModel):
     description: str
 
 
+# Actions the remediation server can run (mcp_servers/remediation). The model may only
+# PROPOSE one; a human approves it and the server checks the approval before acting.
+RemediationAction = Literal["rollback_deploy", "restart_service"]
+RemediableService = Literal["gateway-service", "order-service", "payment-service"]
+
+
+class ProposedAction(BaseModel):
+    """One remediation the agent proposes, for a human to approve or reject."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: RemediationAction = Field(
+        description="rollback_deploy: undo the most recent deploy of the service (code or "
+        "config). restart_service: restart the service's process."
+    )
+    service: RemediableService
+    reason: str = Field(min_length=1, description="One sentence: why this fixes the root cause.")
+
+
 class Diagnosis(BaseModel):
     """The agent's answer. Also the JSON shape the model must reply with."""
 
@@ -97,4 +117,9 @@ class Diagnosis(BaseModel):
     fix_risk: FixRisk = Field(
         description="low = safe and easily reversed (e.g. rollback, restart); "
         "medium = changes behaviour or capacity; high = could cause data loss or outage."
+    )
+    proposed_action: ProposedAction | None = Field(
+        default=None,
+        description="The one allowed action that would fix the root cause, or null if none "
+        "of them would (e.g. a database problem, or no real incident): a human must act.",
     )

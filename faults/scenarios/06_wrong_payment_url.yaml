@@ -13,6 +13,7 @@ undo:
 alert: {name: HighErrorRate, service: gateway-service}
 expected:
   services: [order-service]
+  actions: ["rollback_deploy(order-service)"]
   categories: [config_error]
   root_cause: >
     order-service was deployed with a wrong PAYMENT_URL (port 8081 instead of 8080), so

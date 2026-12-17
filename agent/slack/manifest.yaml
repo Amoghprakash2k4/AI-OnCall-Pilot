@@ -1,0 +1,19 @@
+# Slack app manifest: api.slack.com/apps -> Create New App -> From a manifest -> paste.
+display_information:
+  name: On-Call Copilot
+  description: Investigates alerts, proposes fixes, waits for your approval.
+features:
+  bot_user:
+    display_name: oncall-copilot
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      - chat:write     # post and update incident messages
+      - files:write    # attach the RCA draft
+settings:
+  interactivity:
+    is_enabled: true   # Approve / Reject buttons
+  socket_mode_enabled: true   # no public URL needed
+  org_deploy_enabled: false
+  token_rotation_enabled: false

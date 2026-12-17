@@ -10,6 +10,7 @@ undo:
 alert: {name: HighLatency, service: gateway-service}
 expected:
   services: [payment-service]
+  actions: ["restart_service(payment-service)"]   # a restart restores the delay setting
   categories: [downstream_failure, config_error]   # the slowness is inside payment; it came from a live setting change
   root_cause: >
     payment-service takes ~1.5 s to process each charge (its processing delay was raised

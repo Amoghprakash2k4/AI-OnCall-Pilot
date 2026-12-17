@@ -5,7 +5,7 @@ Prometheus metrics, Loki logs, Jaeger traces and the deploy history, names a lik
 root cause with evidence, and drafts an RCA. It is evaluated by injecting known faults
 into demo services and scoring its answers.
 
-> Status: Milestone 5 done (tools also served over MCP; usable from Claude Desktop/Code). M4 eval: faulty service found in 100% of runs, full root cause in 64% (68% audited), median 49 s. Next: Milestone 6 (remediation with approval, Slack).
+> Status: Milestone 6 done: the agent proposes a fix, a human approves it (Slack or CLI), it runs with allow-list/idempotency/audit, is verified against the alerts, and an RCA is drafted. M4 eval: faulty service found in 100% of runs, full root cause in 64% (68% audited), median 49 s. fix_resolved eval: 7/10 incidents fixed end to end, 0 wrong actions. Next: Milestone 7 (README, demo).
 
 ## Docs
 
@@ -16,6 +16,7 @@ into demo services and scoring its answers.
   - [M3: Tools and the agent loop](docs/milestones/M3-tools-and-agent-loop.md)
   - [M4: Fault injection and evaluation](docs/milestones/M4-fault-injection-and-eval.md) · [latest eval report](eval/results/flash-lite-t0.1/report.md)
   - [M5: MCP servers](docs/milestones/M5-mcp-servers.md)
+  - [M6: Remediation with approval, durable runs, Slack](docs/milestones/M6-remediation-and-slack.md)
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): every design decision: why this, why not that
 - [`CLAUDE.md`](CLAUDE.md): current status and rules for AI coding assistants
 

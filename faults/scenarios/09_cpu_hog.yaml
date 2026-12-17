@@ -10,6 +10,7 @@ undo:
 alert: {name: HighCpuUsage, service: payment-service}
 expected:
   services: [payment-service]
+  actions: ["restart_service(payment-service)"]   # kills the runaway threads
   categories: [resource_exhaustion]
   root_cause: >
     payment-service's CPU is saturated (~100% of its limit) without a traffic increase or

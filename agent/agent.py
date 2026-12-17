@@ -75,6 +75,12 @@ the alert fired.
 - category: by the mechanism of the fault (see Categories below).
 - fix_risk: low = safe and reversible (rollback, restart); medium = changes behaviour \
 or capacity; high = could lose data or cause an outage.
+- proposed_action: you can propose ONE of two actions; a human approves it before it runs:
+  rollback_deploy(service) when a recent deploy of that service (its code or its config) \
+caused the problem; restart_service(service) when the service is stopped/crashed, or its \
+process is in a bad state that a restart clears (memory leak, runaway CPU, a setting \
+changed at runtime that a restart restores). Use null when neither would fix the root \
+cause (e.g. a database lock, an external dependency) or when there is no real incident.
 
 You have at most {max_steps} steps (one step = one reply from you). Never repeat an \
 identical tool call.
@@ -205,34 +211,51 @@ async def investigate(
     runs_dir: Path | None = Path("agent/runs"),
     on_step: Callable[[StepRecord], None] | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    checkpoint: Callable[[RunRecord], None] | None = None,
+    resume: RunRecord | None = None,
 ) -> RunRecord:
     """Investigate `alert` with tools until a Diagnosis is submitted or a limit is hit.
 
     Always returns a RunRecord with a diagnosis: if the model never submits a valid
     one, the diagnosis is 'unknown' with confidence 0 and the reason in root_cause.
+
+    Durable runs (Milestone 6): `checkpoint(run)` is called after every step with the
+    full state (steps + transcript). Pass that saved run back as `resume` after a crash
+    and the loop continues from the next step: finished steps (and their LLM calls and
+    tool calls) are not repeated.
     """
     clock = time.perf_counter()
-    run = RunRecord(
-        run_id=new_run_id(),
-        started_at=now(),
-        alert=alert,
-        provider=llm.provider,
-        model=llm.model,
-        max_steps=max_steps,
-        max_tokens=max_tokens,
-    )
+    if resume is not None and resume.status != "done":
+        run = resume.model_copy(deep=True)
+        messages = [Message.model_validate(m) for m in run.messages]
+        first_step, elapsed_before = len(run.steps) + 1, run.wall_time_s
+    else:
+        run = RunRecord(
+            run_id=new_run_id(),
+            started_at=now(),
+            alert=alert,
+            provider=llm.provider,
+            model=llm.model,
+            max_steps=max_steps,
+            max_tokens=max_tokens,
+        )
+        messages = [Message.user(build_task(alert, now()))]
+        first_step, elapsed_before = 1, 0.0
+    if resume is not None and resume.status == "done":
+        return resume  # already finished: nothing to do
     system = SYSTEM_PROMPT.format(max_steps=max_steps)
-    messages = [Message.user(build_task(alert, now()))]
     all_tools = [*registry.specs(), submit_spec()]
 
     def save() -> None:
-        run.wall_time_s = round(time.perf_counter() - clock, 1)
+        run.wall_time_s = round(elapsed_before + time.perf_counter() - clock, 1)
         run.messages = [m.model_dump(exclude_defaults=True) for m in messages]
         if runs_dir is not None:
             runs_dir.mkdir(parents=True, exist_ok=True)
             (runs_dir / f"{run.run_id}.json").write_text(run.model_dump_json(indent=2))
+        if checkpoint is not None:
+            checkpoint(run)
 
-    for step_no in range(1, max_steps + 1):
+    for step_no in range(first_step, max_steps + 1):
         # Last chance: offer only submit_diagnosis, so the model has to answer.
         last = step_no == max_steps or run.total_tokens >= max_tokens
         if last:

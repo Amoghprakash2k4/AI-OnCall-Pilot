@@ -83,6 +83,9 @@ class Expected(_Strict):
     categories: list[Category]
     root_cause: str  # for the LLM judge
     fix: str  # for the LLM judge
+    # For the fix_resolved eval (M6): remediations that fix it, as "action(service)",
+    # or "none" when the right move is to escalate to a human without acting.
+    actions: list[str] = Field(default_factory=lambda: ["none"])
 
 
 class Scenario(_Strict):

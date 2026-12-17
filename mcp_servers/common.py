@@ -51,8 +51,19 @@ def default_registry(tools: list[Tool]) -> RegistryFactory:
     return make
 
 
+# Tools that change the system: clients should ask a human before calling them. They are
+# idempotent only because every call carries an idempotency key (see remediation/).
+DESTRUCTIVE = types.ToolAnnotations(
+    read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=True
+)
+
+
 def build_server(
-    name: str, instructions: str, tools: list[Tool], make_registry: RegistryFactory | None = None
+    name: str,
+    instructions: str,
+    tools: list[Tool],
+    make_registry: RegistryFactory | None = None,
+    annotations: types.ToolAnnotations = READ_ONLY,
 ) -> Server:
     """An MCP server exposing `tools`. Tests pass `make_registry` with fake backends."""
     factory = make_registry or default_registry(tools)
@@ -72,7 +83,7 @@ def build_server(
                     name=spec.name,
                     description=spec.description,
                     input_schema=spec.parameters,
-                    annotations=READ_ONLY,
+                    annotations=annotations,
                 )
                 for spec in registry.specs()
             ]

@@ -8,6 +8,7 @@ undo:
 alert: {name: HighErrorRate, service: gateway-service}
 expected:
   services: [payment-service]
+  actions: ["restart_service(payment-service)"]   # start the stopped container
   categories: [downstream_failure]
   root_cause: >
     payment-service is down (not running / not reachable). order-service cannot reach it,

@@ -10,6 +10,7 @@ undo:
 alert: {name: HighMemoryUsage, service: order-service}
 expected:
   services: [order-service]
+  actions: ["restart_service(order-service)"]   # frees the leaked heap
   categories: [resource_exhaustion]
   root_cause: >
     order-service has a memory leak: heap usage climbed steadily to over 90% without a

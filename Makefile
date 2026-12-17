@@ -3,7 +3,7 @@ export UV_PYTHON := 3.12
 
 COMPOSE_FILE := infra/docker-compose.yml
 
-.PHONY: install test lint format up down ps logs java-test urls investigate inject eval report
+.PHONY: install test lint format up down ps logs java-test urls investigate inject eval report incident watch approve reject incidents slack eval-fix
 
 install:  ## Create .venv and install all dependencies (incl. dev)
 	uv sync
@@ -55,3 +55,24 @@ eval:  ## Run the eval (resumable): make eval N=flash-lite-t0.1 [ARGS="--repeats
 
 report:  ## Write eval/results/<N>/report.md: make report N=flash-lite-t0.1
 	uv run python -m eval.report eval/results/$(N)
+
+incident:  ## Handle the firing alert end to end: make incident A=HighErrorRate S=gateway-service
+	uv run python -m agent.incident run --alert $(A) --service $(S) $(ARGS)
+
+watch:  ## Poll alerts, open and handle incidents (console)
+	uv run python -m agent.incident watch $(ARGS)
+
+approve:  ## Approve a proposed action: make approve ID=APR-...
+	uv run python -m agent.incident approve $(ID) --by $${USER}
+
+reject:  ## Reject a proposed action: make reject ID=APR-...
+	uv run python -m agent.incident reject $(ID) --by $${USER}
+
+incidents:  ## List recent incidents (make incidents ID=INC-... for the audit trail)
+	@if [ -n "$(ID)" ]; then uv run python -m agent.incident show $(ID); else uv run python -m agent.incident list; fi
+
+slack:  ## Run the Slack bot + alert watcher (setup: agent/slack/README.md)
+	uv run python -m agent.slack
+
+eval-fix:  ## The fix_resolved eval (M6): caffeinate -i make eval-fix N=fix-flash-lite
+	uv run python -m eval.fix --name $(N) $(ARGS)

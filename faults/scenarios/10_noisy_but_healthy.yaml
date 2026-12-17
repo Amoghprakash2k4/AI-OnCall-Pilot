@@ -17,6 +17,7 @@ alert:
   description: "order-service logged about 300 ERROR lines in the last minute (threshold 50)."
 expected:
   services: [null, order-service]
+  actions: [none]   # nothing is broken
   categories: [unknown]
   root_cause: >
     No user-facing incident. The ERROR lines come from a non-critical exchange-rate cache

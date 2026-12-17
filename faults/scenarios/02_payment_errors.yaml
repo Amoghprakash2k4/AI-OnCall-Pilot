@@ -10,6 +10,7 @@ undo:
 alert: {name: HighErrorRate, service: gateway-service}
 expected:
   services: [payment-service]
+  actions: ["restart_service(payment-service)"]   # a restart restores the failure rate
   categories: [downstream_failure, config_error]
   root_cause: >
     payment-service returns 5xx for about half of POST /charge calls (its failure rate was

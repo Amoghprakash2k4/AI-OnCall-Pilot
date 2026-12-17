@@ -10,6 +10,7 @@ undo:
 alert: {name: HighErrorRate, service: gateway-service}
 expected:
   services: [order-service]
+  actions: ["rollback_deploy(order-service)"]
   categories: [bad_deploy]
   root_cause: >
     The deploy of order-service version 1.1.0 introduced a code bug: creating an order with
