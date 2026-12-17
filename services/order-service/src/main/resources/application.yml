@@ -1,0 +1,82 @@
+spring:
+  application:
+    name: order-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:postgres}:5432/${DB_NAME:orders}
+    username: ${DB_USER:orders}
+    password: ${DB_PASSWORD:orders}
+    hikari:
+      # Pool size and wait time are fault knobs (db_pool_exhaustion scenario).
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:5000}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    # Without this, a DB connection is held for the whole HTTP request, including the
+    # payment call. Off = connections are only held during actual queries.
+    open-in-view: false
+
+server:
+  port: 8080
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+    # exposes tomcat_threads_busy_threads / tomcat_threads_config_max_threads
+    mbeanregistry:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,circuitbreakers
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    # Added to every metric: lets Prometheus queries split by service and by version
+    # (a bad deploy shows up as errors on the new version only).
+    tags:
+      application: ${spring.application.name}
+      version: ${app.version}
+    distribution:
+      # Histogram buckets so Prometheus can compute p50/p95/p99 with histogram_quantile().
+      percentiles-histogram:
+        http.server.requests: true
+        http.client.requests: true
+      minimum-expected-value:
+        http.server.requests: 5ms
+        http.client.requests: 5ms
+      maximum-expected-value:
+        http.server.requests: 30s
+        http.client.requests: 30s
+
+logging:
+  # One JSON object per line on stdout (Spring Boot structured logging). The OTel agent
+  # puts traceId/spanId into the logging context (MDC), so they appear in every line.
+  structured:
+    format:
+      console: logstash
+
+app:
+  version: ${VERSION:dev}
+  payment-service:
+    url: ${PAYMENT_URL:http://payment-service:8080}
+    timeout-ms: ${PAYMENT_TIMEOUT_MS:2000}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      payment-service:
+        # Look at the last 20 calls (once at least 10 were made). If >= 50% failed,
+        # OPEN: fail fast for 10s, then let 5 trial calls through (HALF_OPEN).
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 5
+        automatic-transition-from-open-to-half-open-enabled: true
+        # 4xx from the dependency means the request was bad; the dependency is healthy
+        ignore-exceptions:
+          - org.springframework.web.server.ResponseStatusException

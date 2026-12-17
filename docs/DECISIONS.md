@@ -26,6 +26,16 @@ Format: **Context** (the problem) · **Decision** · **Alternatives rejected** �
 | D-017 | M1 | `LLM_MODEL` optional, with a default per provider |
 | D-018 | M1 | Default Gemini model is gemini-3.5-flash, temperature 0.1 (supersedes D-010's model) |
 | D-019 | M1 | A fourth, weak-evidence example |
+| D-020 | M2 | Spring Boot 3.5, standalone Maven projects, no shared Java library |
+| D-021 | M2 | Timeouts via HTTP client read timeouts + Resilience4j CircuitBreaker (no TimeLimiter) |
+| D-022 | M2 | OTel Java agent for traces/logs; Micrometer for metrics |
+| D-023 | M2 | Logs via OTel Collector → Loki OTLP, not Promtail |
+| D-024 | M2 | No Jaeger data source in Grafana; Jaeger UI + `/api/v3` |
+| D-025 | M2 | One shared multi-stage Dockerfile; build inside Docker |
+| D-026 | M2 | Deploys = env override file + recreate + JSONL history |
+| D-027 | M2 | Alert rule design: `service` label, actuator excluded, `version` tag |
+| D-028 | M2 | k6 with a constant arrival rate |
+| D-029 | M2 | `restart: "no"` and remapped host ports |
 
 ---
 
@@ -227,3 +237,100 @@ latency alert with no clear cause. Expected answer: `unknown`, low confidence.
 names a cause looks good on the three clear examples and fails in production. This
 case checks the "say unknown" rule, and it is the M1 version of the
 `noisy_but_healthy` scenario in M4.
+
+## D-020: Spring Boot 3.5, standalone Maven projects, no shared Java library
+**Decision.** Each service is its own Maven project with `spring-boot-starter-parent`
+3.5.16. `services/pom.xml` only aggregates them for one-command builds. Small classes
+(`VersionController`, `DownstreamException`, `ApiErrorHandler`) are copied, not shared.
+**Alternatives rejected.** *Spring Boot 4.x*: see D-009. *A shared `common` module*:
+it couples the services' builds and releases. In a real company each service is deployed
+alone, and the faults we inject (deploying one service) assume that.
+**Consequences.** ~60 duplicated lines. Each service builds in Docker independently.
+
+## D-021: HTTP client timeouts + Resilience4j CircuitBreaker (no TimeLimiter)
+**Context.** The plan said "Resilience4j for timeouts and a circuit breaker".
+**Decision.** Timeouts are the HTTP client's connect (1 s) and read timeouts (configurable
+by env). Resilience4j provides only the circuit breaker (`@CircuitBreaker`).
+**Alternatives rejected.** *Resilience4j `TimeLimiter`*: it only works on async return
+types (`CompletableFuture`). Wrapping sync calls would add a thread pool, and the timed-out
+call keeps running in the background. A socket read timeout really ends the call.
+**Consequences.** Timeout values are plain env vars (`PAYMENT_TIMEOUT_MS`), which is easy for
+the config_error / downstream faults in M4.
+
+## D-022: OTel Java agent for traces/logs; Micrometer for metrics
+**Decision.** Traces and logs come from the OTel Java agent, without code changes. Metrics come from
+Micrometer via `/actuator/prometheus`. The agent's own metrics exporter is off.
+**Alternatives rejected.** *Micrometer Tracing + OTel bridge*: more dependencies and
+config per service, and less automatic coverage (JDBC/Hibernate spans). *OTel metrics via the
+Collector*: different metric names from the standard Spring dashboards and alerts that
+everyone knows (`http_server_requests_seconds_*`, `hikaricp_*`).
+**Consequences.** Two telemetry systems in each JVM, each doing what it is best at. The
+agent jar is downloaded at image build time (pinned 2.34.0).
+
+## D-023: Logs via OTel Collector → Loki OTLP, not Promtail
+**Context.** The plan named Loki + Promtail. Promtail reached end-of-life in 2026.
+**Decision.** The OTel agent sends log records over OTLP to the Collector, which forwards them to
+Loki's native OTLP endpoint. JSON logs on stdout are kept for `docker logs`.
+**Alternatives rejected.** *Promtail*: EOL, and it needs Docker-socket access plus
+regex/JSON parsing to extract trace ids. *Grafana Alloy*: Promtail's successor, but it is
+another agent with its own config language. *Docker Loki logging driver*: needs a
+Docker plugin installed on the host.
+**Consequences.** Logs and traces share one pipeline. Every log record arrives with
+`trace_id`, `service_name` and level, with no parsing.
+
+## D-024: No Jaeger data source in Grafana; Jaeger UI + `/api/v3`
+**Context.** Jaeger 2.23 removed its legacy `/api/*` JSON API (`/api/services`,
+`/api/traces`). Only the OTLP-shaped `/api/v3` remains. Grafana 13's Jaeger plugin
+calls the legacy API and gets 404.
+**Decision.** Keep Jaeger, view traces in its UI (port 16686), make trace IDs in Grafana's
+log view link to the Jaeger UI, and have the agent (M3) query `/api/v3/traces`.
+**Alternatives rejected.** *Pin an older Jaeger*: it postpones the problem and runs
+software we know is being retired. *Replace Jaeger with Grafana Tempo*: a reasonable
+choice (native Grafana integration, TraceQL), but the plan and the owner's experience are
+Jaeger. It can be revisited if M3 needs TraceQL-style search.
+**Consequences.** No traces embedded inside Grafana. The M3 trace tool parses OTLP JSON
+(resourceSpans → scopeSpans → spans).
+
+## D-025: One shared multi-stage Dockerfile; build inside Docker
+**Decision.** `services/Dockerfile` with `ARG SERVICE`: Maven + JDK 17 build stage →
+`eclipse-temurin:17-jre` + OTel agent. A BuildKit cache mount shares `~/.m2`.
+**Alternatives rejected.** *A Dockerfile per service*: three copies to keep in sync.
+*Building jars on the host*: needs a matching local JDK (the host has JDK 24/25).
+*Jib / buildpacks*: less visible about what goes into the image.
+**Consequences.** `make up` needs only Docker. The first build takes a few minutes.
+
+## D-026: Deploys = env override file + recreate + JSONL history
+**Decision.** `scripts/deploy.sh <service> <version> [KEY=VALUE…] [--reset]` writes
+`infra/runtime/<service>.env` (loaded after the committed defaults), recreates the
+container, and appends `{timestamp, service, version, previous_version, changed_config,
+config}` to `deploys/history.jsonl`.
+**Alternatives rejected.** *Building a new image per version*: slow, and our faults
+are config/flag-driven anyway. *Editing docker-compose.yml*: it mixes runtime state into a
+committed file. *Recording only the change*: the M6 rollback needs the full config
+snapshot of an earlier version, so `config` is stored too.
+**Consequences.** "Version" is a label plus a config set, not different code. In M4, the
+bad-deploy bug will be a code path turned on by config, which is realistic (a feature flag).
+
+## D-027: Alert rule design
+**Decision.** Rules group by the `service` label that Prometheus's scrape config adds; exclude
+`/actuator/*`; `for: 1m` (30 s for ServiceDown). Every metric carries `application` and
+`version` tags.
+**Alternatives rejected.** *Including actuator traffic*: frequent fast 200s dilute
+error rates and latency. *No `for`*: one slow request would page someone.
+**Consequences.** Measured: ServiceDown fires 36 s after a stop, HighErrorRate 77 s.
+
+## D-028: k6 with a constant arrival rate
+**Decision.** k6 `constant-arrival-rate` at `RATE` (20) req/s, running as a Compose
+service.
+**Alternatives rejected.** *Locust*: fine, but a Python process with a web UI is more than
+we need. *Closed-model load* (N users in a loop): when the system slows down, the load
+drops too, which hides the problem. Real users keep arriving.
+**Consequences.** During an outage k6 starts more virtual users (up to 300) to keep the
+rate, the way real traffic would pile up.
+
+## D-029: `restart: "no"` and remapped host ports
+**Decision.** Services don't auto-restart. Host ports are 8090-8092 (services), 3001
+(Grafana) and 5433 (Postgres), because 3000/5432/8080 are used by other projects on the
+owner's machine. Inside Docker, every service listens on 8080.
+**Why.** A crashed or stopped service must *stay* down: that's a fault the agent has to
+find (`downstream_down`), and auto-restart would hide it.

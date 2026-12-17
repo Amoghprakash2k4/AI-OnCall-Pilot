@@ -38,3 +38,8 @@ target-version = "py312"
 [tool.ruff.lint]
 # E/F: pyflakes + pycodestyle, I: import sorting, B: bugbear, UP: modern syntax, SIM: simplifications
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# PromQL queries are clearer on one line than split across string fragments
+"scripts/generate_dashboards.py" = ["E501"]
+"tests/*" = ["E501"]

@@ -22,14 +22,36 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 |---|---|---|
 | M0 | Project setup, config, CI | **Done** (2026-12-16), CI green |
 | M1 | First LLM call, structured output | **Done** (2026-12-16): Gemini live 4/4; Groq only mocked (no key) |
-| M2 | Demo services + observability stack | Next |
-| M3 | Tools + agent loop | Not started |
+| M2 | Demo services + observability stack | **Done** (2026-12-17): all Done-when checks passed live |
+| M3 | Tools + agent loop | Next |
 | M4 | Fault injection + evaluation | Not started |
 | M5 | MCP servers | Not started |
 | M6 | Remediation with approval, durable runs, Slack | Not started |
 | M7 | README, demo, resume polish | Not started |
 
-**Next step: Milestone 2** (demo services + observability). Spec in "Milestone specs" below.
+**Next step: Milestone 3** (tools + agent loop). Spec in "Milestone specs" below.
+
+Facts from M2 the M3 tools depend on (details: docs/milestones/M2-demo-system.md):
+- `make up` / `make down` / `make urls`. Docker Desktop must be running (`open -a Docker`).
+  Host ports: gateway 8090, order 8091, payment 8092, Prometheus 9090, Loki 3100,
+  Jaeger 16686, Grafana 3001, Postgres 5433. Inside Docker every service is on 8080.
+- Prometheus: label `service` (from scrape config) on every series; also `application`,
+  `version`. Key metrics: `http_server_requests_seconds_{count,bucket}` (exclude
+  `uri=~"/actuator.*"`), `http_client_requests_seconds_bucket`, `hikaricp_connections_*`,
+  `tomcat_threads_busy_threads`, `jvm_memory_used_bytes{area="heap"}`,
+  `resilience4j_circuitbreaker_state{name,state}`, `process_cpu_usage`, `up{job="services"}`.
+  Alerts API: `GET /api/v1/alerts`.
+- Loki (logs via OTLP): stream labels `service_name`, `service_instance_id`,
+  `deployment_environment`; structured metadata `trace_id`, `span_id`, `severity_text`,
+  `detected_level`. Example: `{service_name="order-service"} | detected_level="error"`.
+- Jaeger 2.23: the legacy `/api/traces` is GONE. Use `/api/v3/services` and
+  `/api/v3/traces?query.service_name=…&query.start_time_min=RFC3339&query.start_time_max=…`
+  (OTLP JSON: result.resourceSpans[].scopeSpans[].spans[]). Actuator scrapes also create
+  spans; filter by operation (e.g. `POST /api/orders`).
+- Deploy history: `deploys/history.jsonl` (git-ignored, written by `scripts/deploy.sh`).
+- Fault knobs: payment `PUT :8092/admin/fault {delayMs, failureRate}`; env via deploy:
+  PAYMENT_DELAY_MS, PAYMENT_FAILURE_RATE, DB_POOL_SIZE, DB_CONNECTION_TIMEOUT_MS,
+  PAYMENT_URL, PAYMENT_TIMEOUT_MS, ORDER_TIMEOUT_MS, TOMCAT_MAX_THREADS.
 
 Open items carried forward from M1 (see docs/milestones/M1-first-llm-call.md §8):
 - Groq adapter not verified live; needs `GROQ_API_KEY` in `.env`.
@@ -57,8 +79,11 @@ pyproject.toml, uv.lock   one Python project at the ROOT; `agent/` is the packag
 agent/                    config.py, llm/ (interface, gemini, groq, retry, call_log, fake,
                           factory), models.py, diagnose_v1.py; tools/, agent.py (M3)
 examples/                 4 hand-written incidents for diagnose_v1 (alert + 20 log lines)
-services/                 Spring Boot services (M2)
-infra/                    docker-compose.yml + Prometheus/Grafana/Loki/Jaeger/OTel config (M2)
+services/                 3 Spring Boot services (Maven, shared Dockerfile, `make java-test`)
+infra/                    docker-compose.yml, env/ (defaults), runtime/ (deploy overrides, ignored),
+                          prometheus/, otel-collector/, grafana/, load/k6.js
+scripts/                  deploy.sh/.py, generate_dashboards.py
+deploys/                  history.jsonl (runtime, git-ignored)
 faults/                   fault scenarios + inject.py (M4)
 eval/                     score.py, report.py, results/ (M4)
 mcp_servers/              observability/, deploys/ (M5), remediation/ (M6)
@@ -142,7 +167,7 @@ temperature, JSON mode, the system prompt, invalid-JSON handling.
 **M2: demo system.** 3 Spring Boot services (Resilience4j timeouts + circuit
 breaker), OTel Java agent traces, Micrometer metrics, JSON logs with traceId/spanId,
 `GET /version` from `VERSION` env; `infra/docker-compose.yml` with Postgres, Prometheus,
-Grafana (dashboard per service), Loki+Promtail, Jaeger, OTel Collector; alert rules
+Grafana (dashboard per service), Loki (via OTel Collector, Promtail is EOL), Jaeger, OTel Collector; alert rules
 HighErrorRate/HighLatency/ServiceDown; `deploys/history.jsonl` + `scripts/deploy.sh`;
 k6/Locust load ~20 req/s.
 

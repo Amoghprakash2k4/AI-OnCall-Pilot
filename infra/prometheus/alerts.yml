@@ -1,0 +1,42 @@
+# Alert rules. "for: 1m" = the condition must hold for a full minute before the alert
+# fires (state goes inactive -> pending -> firing), so a single slow request doesn't page.
+# /actuator/* requests (health checks, scrapes) are excluded from error rate and latency.
+groups:
+  - name: services
+    rules:
+      - alert: HighErrorRate
+        # share of requests answered with 5xx over the last minute, per service
+        expr: |
+          sum by (service) (rate(http_server_requests_seconds_count{job="services", uri!~"/actuator.*", status=~"5.."}[1m]))
+            /
+          sum by (service) (rate(http_server_requests_seconds_count{job="services", uri!~"/actuator.*"}[1m]))
+            > 0.05
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High 5xx error rate on {{ $labels.service }}"
+          description: "{{ $labels.service }}: {{ $value | humanizePercentage }} of requests failed with 5xx over the last minute (threshold 5%)."
+
+      - alert: HighLatency
+        # p99 latency from the histogram buckets, per service
+        expr: |
+          histogram_quantile(0.99,
+            sum by (service, le) (rate(http_server_requests_seconds_bucket{job="services", uri!~"/actuator.*"}[1m]))
+          ) > 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High p99 latency on {{ $labels.service }}"
+          description: "{{ $labels.service }}: p99 latency is {{ $value | humanizeDuration }} (threshold 1s)."
+
+      - alert: ServiceDown
+        # up = 0 when Prometheus cannot scrape the target (stopped, crashed, unreachable)
+        expr: up{job="services"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} is down"
+          description: "Prometheus has not been able to scrape {{ $labels.service }} for 30s."

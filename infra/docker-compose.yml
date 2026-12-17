@@ -1,0 +1,157 @@
+# The whole demo system: 3 Spring Boot services + Postgres + observability + load.
+#   make up     build and start everything
+#   make down   stop everything
+# Host ports: gateway 8090, order 8091, payment 8092, Grafana 3001, Prometheus 9090,
+#             Loki 3100, Jaeger UI 16686, Postgres 5433.
+name: oncall
+
+# Settings shared by the three Java services (a YAML anchor, merged in with <<: *java).
+x-java-service: &java
+  build:
+    context: ../services
+    dockerfile: Dockerfile
+  restart: "no"          # a stopped/crashed service must STAY down: that's a fault to find
+  mem_limit: 512m
+  networks: [oncall]
+  depends_on:
+    otel-collector:
+      condition: service_started
+
+x-otel-env: &otel-env
+  # Load the OpenTelemetry agent; heap = 75% of the container's 512 MB.
+  JAVA_TOOL_OPTIONS: -javaagent:/otel/opentelemetry-javaagent.jar -XX:MaxRAMPercentage=75
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_LOGS_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: none          # metrics come from Micrometer -> Prometheus instead
+  # Name the trace/span ids "traceId"/"spanId" in log lines (default: trace_id/span_id)
+  OTEL_INSTRUMENTATION_COMMON_LOGGING_TRACE_ID: traceId
+  OTEL_INSTRUMENTATION_COMMON_LOGGING_SPAN_ID: spanId
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment=demo
+
+services:
+  gateway-service:
+    <<: *java
+    build:
+      context: ../services
+      args: { SERVICE: gateway-service }
+    image: oncall/gateway-service:local
+    ports: ["8090:8080"]
+    env_file:
+      - path: env/gateway-service.env
+      - path: runtime/gateway-service.env
+        required: false
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: gateway-service
+    depends_on:
+      - order-service
+
+  order-service:
+    <<: *java
+    build:
+      context: ../services
+      args: { SERVICE: order-service }
+    image: oncall/order-service:local
+    ports: ["8091:8080"]
+    env_file:
+      - path: env/order-service.env
+      - path: runtime/order-service.env
+        required: false
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: order-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      payment-service:
+        condition: service_started
+
+  payment-service:
+    <<: *java
+    build:
+      context: ../services
+      args: { SERVICE: payment-service }
+    image: oncall/payment-service:local
+    ports: ["8092:8080"]
+    env_file:
+      - path: env/payment-service.env
+      - path: runtime/payment-service.env
+        required: false
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: payment-service
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: orders
+    ports: ["5433:5432"]
+    networks: [oncall]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orders -d orders"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # ---------------- observability
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes: ["./otel-collector/config.yaml:/etc/otelcol/config.yaml:ro"]
+    networks: [oncall]
+    depends_on: [jaeger, loki]
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["16686:16686"]   # UI + query API
+    networks: [oncall]
+
+  loki:
+    image: grafana/loki:3.7.11
+    ports: ["3100:3100"]
+    networks: [oncall]
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2d
+      - --web.enable-lifecycle   # lets us reload config with POST /-/reload
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["9090:9090"]
+    networks: [oncall]
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    environment:
+      # Local demo only: no login, everyone is admin.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/gateway-service.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3001:3000"]
+    networks: [oncall]
+    depends_on: [prometheus, loki, jaeger]
+
+  # ---------------- traffic
+  loadgen:
+    image: grafana/k6:2.4.0
+    command: ["run", "--quiet", "/scripts/k6.js"]
+    environment:
+      BASE_URL: http://gateway-service:8080
+      RATE: "20"
+    volumes: ["./load/k6.js:/scripts/k6.js:ro"]
+    networks: [oncall]
+    depends_on: [gateway-service]
+
+networks:
+  oncall: {}

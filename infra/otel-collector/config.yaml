@@ -1,0 +1,35 @@
+# OpenTelemetry Collector: receives traces and logs from the Java agents (OTLP),
+# and forwards traces to Jaeger and logs to Loki.
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+
+processors:
+  memory_limiter:            # drop data instead of crashing if a burst arrives
+    check_interval: 1s
+    limit_mib: 256
+
+exporters:
+  # Each exporter queues data and sends it in batches (far fewer network calls).
+  otlp_grpc/jaeger:          # Jaeger v2 speaks OTLP natively
+    endpoint: jaeger:4317
+    tls: { insecure: true }
+    sending_queue:
+      batch: {}
+  otlp_http/loki:            # Loki 3 accepts OTLP logs at /otlp
+    endpoint: http://loki:3100/otlp
+    sending_queue:
+      batch: {}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_grpc/jaeger]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_http/loki]

@@ -3,7 +3,7 @@ export UV_PYTHON := 3.12
 
 COMPOSE_FILE := infra/docker-compose.yml
 
-.PHONY: install test lint format up down
+.PHONY: install test lint format up down ps logs java-test urls
 
 install:  ## Create .venv and install all dependencies (incl. dev)
 	uv sync
@@ -26,3 +26,20 @@ up:  ## Start the demo system and observability stack
 down:  ## Stop the stack
 	@test -f $(COMPOSE_FILE) || { echo "$(COMPOSE_FILE) does not exist yet (added in Milestone 2)"; exit 1; }
 	docker compose -f $(COMPOSE_FILE) down
+
+ps:  ## Show the state of every container
+	docker compose -f $(COMPOSE_FILE) ps -a
+
+logs:  ## Follow logs of one service: make logs S=order-service
+	docker compose -f $(COMPOSE_FILE) logs -f --tail=50 $(S)
+
+java-test:  ## Build and unit-test the three Spring Boot services
+	mvn -B -q -f services/pom.xml verify
+
+urls:  ## Where everything is
+	@echo "gateway     http://localhost:8090/api/orders  (version: /version)"
+	@echo "order       http://localhost:8091   payment http://localhost:8092"
+	@echo "Grafana     http://localhost:3001"
+	@echo "Prometheus  http://localhost:9090/alerts"
+	@echo "Jaeger      http://localhost:16686"
+	@echo "Loki        http://localhost:3100 (query it from Grafana > Explore)"
