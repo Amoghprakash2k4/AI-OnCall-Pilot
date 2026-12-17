@@ -3,7 +3,7 @@ export UV_PYTHON := 3.12
 
 COMPOSE_FILE := infra/docker-compose.yml
 
-.PHONY: install test lint format up down ps logs java-test urls
+.PHONY: install test lint format up down ps logs java-test urls investigate
 
 install:  ## Create .venv and install all dependencies (incl. dev)
 	uv sync
@@ -43,3 +43,6 @@ urls:  ## Where everything is
 	@echo "Prometheus  http://localhost:9090/alerts"
 	@echo "Jaeger      http://localhost:16686"
 	@echo "Loki        http://localhost:3100 (query it from Grafana > Explore)"
+
+investigate:  ## Run the agent: make investigate A=HighLatency S=gateway-service
+	uv run python -m agent.investigate --alert $(A) --service $(S)

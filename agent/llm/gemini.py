@@ -15,6 +15,7 @@ Gemini differences worth knowing:
 """
 
 import asyncio
+import base64
 import re
 from typing import Any
 
@@ -103,13 +104,21 @@ def to_contents(messages: list[Message]) -> list[types.Content]:
     contents: list[types.Content] = []
     for m in messages:
         if m.role == "user":
-            contents.append(types.Content(role="user", parts=[types.Part(text=m.content)]))
+            # A user message right after tool results joins that same "user" turn.
+            previous = contents[-1] if contents else None
+            if previous and previous.role == "user" and previous.parts:
+                previous.parts.append(types.Part(text=m.content))
+            else:
+                contents.append(types.Content(role="user", parts=[types.Part(text=m.content)]))
         elif m.role == "assistant":
             parts: list[types.Part] = []
             if m.content:
                 parts.append(types.Part(text=m.content))
             parts += [
-                types.Part(function_call=types.FunctionCall(name=c.name, args=c.arguments))
+                types.Part(
+                    function_call=types.FunctionCall(name=c.name, args=c.arguments),
+                    thought_signature=_decode_signature(c.provider_metadata),
+                )
                 for c in m.tool_calls
             ]
             contents.append(types.Content(role="model", parts=parts))
@@ -149,6 +158,7 @@ def parse_response(
                         id=fc.id or f"call_{len(calls)}_{fc.name}",
                         name=fc.name or "",
                         arguments=dict(fc.args or {}),
+                        provider_metadata=_encode_signature(part.thought_signature),
                     )
                 )
     usage = response.usage_metadata
@@ -195,6 +205,22 @@ def translate_error(error: genai_errors.APIError) -> LLMError:
 
 
 def _retry_delay_seconds(details: Any) -> float | None:
-    """Find Gemini's suggested wait (RetryInfo.retryDelay, e.g. "17s") in error details."""
-    match = re.search(r"retryDelay'?\"?:\s*'?\"?(\d+(?:\.\d+)?)s", str(details))
+    """Find Gemini's suggested wait: RetryInfo.retryDelay ("17s") in the error details,
+    or "Please retry in 36.8s" in the message text."""
+    text = str(details)
+    match = re.search(r"retryDelay'?\"?:\s*'?\"?(\d+(?:\.\d+)?)s", text) or re.search(
+        r"retry in (\d+(?:\.\d+)?)\s*s", text, re.IGNORECASE
+    )
     return float(match.group(1)) if match else None
+
+
+def _encode_signature(signature: bytes | None) -> dict[str, str]:
+    """Gemini thought signatures are bytes; store them as base64 text (JSON-safe)."""
+    if not signature:
+        return {}
+    return {"gemini_thought_signature": base64.b64encode(signature).decode("ascii")}
+
+
+def _decode_signature(metadata: dict[str, str]) -> bytes | None:
+    encoded = metadata.get("gemini_thought_signature")
+    return base64.b64decode(encoded) if encoded else None

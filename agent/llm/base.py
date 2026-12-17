@@ -31,6 +31,10 @@ class ToolCall(BaseModel):
     id: str  # links the call to its result message; providers require it
     name: str
     arguments: dict[str, Any] = Field(default_factory=dict)
+    # Opaque data a provider needs back on the next request. Gemini 3 attaches an
+    # encrypted "thought signature" to function calls; if it isn't returned with the
+    # call in the conversation history, the API rejects the request.
+    provider_metadata: dict[str, str] = Field(default_factory=dict)
 
 
 class ToolSpec(BaseModel):

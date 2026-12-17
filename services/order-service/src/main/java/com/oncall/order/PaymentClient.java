@@ -66,8 +66,11 @@ public class PaymentClient {
         } catch (ResourceAccessException e) {
             boolean timedOut = e.getCause() instanceof SocketTimeoutException;
             if (timedOut) {
-                log.error("POST /charge orderId={} to {} timed out after {}ms (timeout {}ms)",
-                        orderId, DEPENDENCY, millisSince(start), timeoutMs);
+                // getCause().getMessage() says which timeout: "Connect timed out" (1s,
+                // host unreachable) vs "Read timed out" (connected, but no answer in time)
+                log.error("POST /charge orderId={} to {} failed after {}ms: {} (read timeout {}ms)",
+                        orderId, DEPENDENCY, millisSince(start), e.getCause().getMessage(),
+                        timeoutMs);
             } else {
                 log.error("POST /charge orderId={} could not reach {}: {}", orderId, DEPENDENCY,
                         e.getMessage());

@@ -54,6 +54,11 @@ class Diagnosis(BaseModel):
         min_length=1,
         description="One or two sentences: what broke, in which service, and why.",
     )
+    root_cause_service: str | None = Field(
+        default=None,
+        description="The service (or dependency, e.g. 'postgres') where the fault "
+        "originates, which is often not the service that fired the alert. null if unknown.",
+    )
     category: Category = Field(
         description="Pick 'unknown' if the evidence does not clearly support one category."
     )
@@ -64,8 +69,8 @@ class Diagnosis(BaseModel):
         "At most 0.3 when category is 'unknown'.",
     )
     evidence: list[str] = Field(
-        description="Facts copied from the input that support the root cause, each "
-        "citing its log line number like '[7]' or an alert field.",
+        description="Facts that support the root cause, each citing its source: a log "
+        "line number like '[7]', an alert field, or the tool call it came from.",
     )
     suggested_fix: str = Field(
         description="The concrete next action. If the cause is unknown, what data to collect."

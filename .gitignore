@@ -52,3 +52,4 @@ agent/runs/
 infra/runtime/
 services/*/target/
 deploys/history.jsonl
+agent/runs/*.json

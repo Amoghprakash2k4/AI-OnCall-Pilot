@@ -36,6 +36,14 @@ Format: **Context** (the problem) · **Decision** · **Alternatives rejected** �
 | D-027 | M2 | Alert rule design: `service` label, actuator excluded, `version` tag |
 | D-028 | M2 | k6 with a constant arrival rate |
 | D-029 | M2 | `restart: "no"` and remapped host ports |
+| D-030 | M3 | Tools return short text summaries, capped at 4,000 chars |
+| D-031 | M3 | The final answer is a `submit_diagnosis` tool; the last step forces it |
+| D-032 | M3 | Tool failures are returned to the model, never raised |
+| D-033 | M3 | Run record saved after every step, with the full transcript |
+| D-034 | M3 | Provider-specific data rides on `ToolCall.provider_metadata` |
+| D-035 | M3 | Default Gemini model is gemini-3.5-flash-lite, with call pacing (supersedes D-018's model) |
+| D-036 | M3 | Version and health come from Prometheus, not from the services |
+| D-037 | M3 | Prompt rule: submit once two independent sources agree |
 
 ---
 
@@ -334,3 +342,81 @@ rate, the way real traffic would pile up.
 owner's machine. Inside Docker, every service listens on 8080.
 **Why.** A crashed or stopped service must *stay* down: that's a fault the agent has to
 find (`downstream_down`), and auto-restart would hide it.
+
+## D-030: Tools return short text summaries, capped at 4,000 chars
+**Context.** Every tool result is re-sent to the model on every later step.
+**Decision.** Tools return compact text: series stats + trend, log lines grouped by
+template with counts, trace self-time breakdowns, 5-line health summaries. The registry
+truncates anything over 4,000 chars.
+**Alternatives rejected.** *Raw JSON from the backends*: 40k+ tokens per call, quota
+gone in 2-3 steps, and models miss facts buried in long text. *JSON summaries*: about 30%
+more tokens than plain text for the same facts, and no easier for the model to read.
+**Consequences.** Summarizing is a judgment call (e.g. top 10 series, top 3 self-time spans),
+so a summary can hide a clue. These choices are what M4 will tune.
+
+## D-031: The final answer is a `submit_diagnosis` tool; the last step forces it
+**Context.** Gemini can't combine JSON mode with tools (M1 open item).
+**Decision.** A `submit_diagnosis` tool whose parameters are the `Diagnosis` JSON Schema
+(`$ref`s inlined). Invalid submissions get the validation errors back. On the last step it is
+the only tool offered. If no valid answer arrives, the result is an `unknown` diagnosis with
+confidence 0.
+**Alternatives rejected.** *A final tool-less JSON-mode call*: one extra LLM call per
+run, and the model loses the "I'm done" decision. *Parsing a text answer*: kept only as a
+fallback for models that reply with plain JSON.
+**Consequences.** Every run ends with a Diagnosis, which the M4 scoring relies on.
+
+## D-032: Tool failures are returned to the model, never raised
+**Decision.** `ToolRegistry.call()` catches unknown tools, invalid arguments, `ToolError`,
+timeouts (30 s), network errors and unexpected exceptions, and returns `Error: …` text as the
+tool result. Calls in one reply run in parallel with `asyncio.gather`.
+**Alternatives rejected.** *Raise and stop the run*: one malformed PromQL would end an
+investigation. *Retry inside the tool*: the model is better placed to change the query.
+**Consequences.** Bugs in tools show up as `Error: … failed unexpectedly` in run records,
+not as crashes. Read run records when results look odd.
+
+## D-033: Run record saved after every step, with the full transcript
+**Decision.** `agent/runs/<run_id>.json` is rewritten after each step: steps (thought,
+calls, arguments, results, sizes, latency, tokens), the diagnosis, stop reason, error, and
+the full message transcript.
+**Alternatives rejected.** *Only logs/llm_calls.jsonl*: it has prompts per call but not
+the investigation structure. *Write only at the end*: a crash loses everything.
+**Consequences.** M4 can explain *why* a run failed. M6's durable runs build on the same
+per-step save.
+
+## D-034: Provider-specific data rides on `ToolCall.provider_metadata`
+**Context.** Gemini 3 requires the "thought signature" it attached to a function call to be
+sent back with that call, otherwise multi-step tool use fails.
+**Decision.** A `dict[str, str]` field on our `ToolCall`. The Gemini adapter stores the
+signature base64-encoded and restores it when building the next request. Other providers
+ignore it.
+**Alternatives rejected.** *Storing raw Gemini `Content` objects in history*: it ties
+the loop to one SDK (D-011).
+**Consequences.** Run records are larger, because signatures are long opaque strings.
+
+## D-035: Default Gemini model is gemini-3.5-flash-lite, with call pacing
+**Context.** Supersedes the model part of D-018. Live runs showed gemini-3.5-flash's free
+tier allows **20 requests/day** and 5/minute. A run takes 3-8 requests and the M4 eval
+~300. Flash-lite solved the same fault in 6 steps, ~2 s per step (flash: ~25 s), with its
+own quota.
+**Decision.** Default `gemini-3.5-flash-lite`. `PacedLLMClient` spaces calls by
+`LLM_MIN_INTERVAL_SECONDS` (12 for the Gemini free tier). Gemini's "Please retry in Xs"
+hint is parsed so retries wait long enough.
+**Alternatives rejected.** *Keep flash*: unusable at 20/day. *Paid key now*: not
+needed until the M4 eval shows the free tier can't finish.
+**Consequences.** Flash-lite may reason less deeply. M4 should compare it with flash
+(or Groq/Claude) on the same scenarios. Pacing makes runs slower (12 s × steps).
+
+## D-036: Version and health come from Prometheus, not from the services
+**Decision.** `get_service_health` reads version (the `version` metric tag), uptime, rates,
+breaker states and pool stats from Prometheus. It does not call `/version` on each service.
+**Why.** It still answers when the service is down (last known version via
+`last_over_time`), and the agent only needs access to observability systems, not to
+every service. That is the right shape for the read-only MCP server in M5.
+
+## D-037: Prompt rule: submit once two independent sources agree
+**Context.** In the first live run the model had the answer by step 3 but kept looking for
+"why the delay changed" until the quota ran out.
+**Decision.** System prompt rule 6: "As soon as two independent pieces of evidence agree
+on the cause, submit. Most investigations need 3 to 6 steps."
+**Consequences.** Fewer steps and tokens. The risk is stopping too early on a misleading
+pair of signals. M4's `noisy_but_healthy` scenario tests this.

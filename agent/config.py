@@ -33,7 +33,7 @@ class LLMProvider(StrEnum):
 
 # Model used when LLM_MODEL is not set, so switching LLM_PROVIDER alone is enough.
 DEFAULT_MODELS: dict[LLMProvider, str] = {
-    LLMProvider.GEMINI: "gemini-3.5-flash",
+    LLMProvider.GEMINI: "gemini-3.5-flash-lite",
     LLMProvider.GROQ: "llama-3.3-70b-versatile",
     LLMProvider.ANTHROPIC: "claude-sonnet-5-5",
     LLMProvider.OPENAI: "gpt-5-mini",
@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=60.0, gt=0)
     llm_max_attempts: int = Field(default=4, ge=1, le=10)  # 1 = no retries
     llm_log_path: Path = Path("logs/llm_calls.jsonl")
+    # Min seconds between LLM calls; 12 keeps the Gemini free tier (5/min) happy. 0 = off.
+    llm_min_interval_seconds: float = Field(default=0.0, ge=0, le=120)
 
     # SecretStr hides the value in repr/str/logs, so printing settings never leaks a key.
     gemini_api_key: SecretStr | None = None
@@ -77,6 +79,12 @@ class Settings(BaseSettings):
 
     # --- Network ---
     http_timeout_seconds: float = Field(default=10.0, gt=0)
+
+    # --- Agent (Milestone 3) ---
+    deploy_history_path: Path = Path("deploys/history.jsonl")
+    agent_max_steps: int = Field(default=12, ge=1, le=50)  # LLM calls per investigation
+    agent_max_tokens: int = Field(default=200_000, ge=1_000)  # input+output, all steps
+    agent_runs_dir: Path = Path("agent/runs")
 
     @model_validator(mode="after")
     def _strip_empty_keys(self) -> "Settings":

@@ -23,13 +23,27 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 | M0 | Project setup, config, CI | **Done** (2026-12-16), CI green |
 | M1 | First LLM call, structured output | **Done** (2026-12-16): Gemini live 4/4; Groq only mocked (no key) |
 | M2 | Demo services + observability stack | **Done** (2026-12-17): all Done-when checks passed live |
-| M3 | Tools + agent loop | Next |
-| M4 | Fault injection + evaluation | Not started |
+| M3 | Tools + agent loop | **Done** (2026-12-17): live 2/2 faults diagnosed (6 and 3 steps) |
+| M4 | Fault injection + evaluation | Next |
 | M5 | MCP servers | Not started |
 | M6 | Remediation with approval, durable runs, Slack | Not started |
 | M7 | README, demo, resume polish | Not started |
 
-**Next step: Milestone 3** (tools + agent loop). Spec in "Milestone specs" below.
+**Next step: Milestone 4** (fault injection + evaluation). Spec in "Milestone specs" below.
+
+From M3 (details: docs/milestones/M3-tools-and-agent-loop.md):
+- Agent: `agent/agent.py` `investigate(alert, llm, registry, max_steps, max_tokens, temperature,
+  runs_dir, on_step)` -> `RunRecord` (diagnosis, stop_reason, steps, tokens, wall_time_s).
+  Final answer = `submit_diagnosis` tool. Runs saved to `agent/runs/<id>.json` (git-ignored).
+- Tools: `agent/tools/` (`ALL_TOOLS`, `ToolRegistry`, `ToolContext(settings, http, now)`).
+- CLI: `make investigate A=HighLatency S=gateway-service`.
+- `Diagnosis.root_cause_service` exists for M4's service_correct score.
+- QUOTA: gemini-3.5-flash free tier = 20 requests/DAY (5/min). Default is now
+  gemini-3.5-flash-lite; its daily cap is unknown. Use `LLM_MIN_INTERVAL_SECONDS=12`. The M4 eval
+  (~300 calls) may need a Groq key or paid key: check quota before starting a 50-run eval, and
+  make the eval resumable (skip runs already recorded).
+- Fault knob payment `PUT :8092/admin/fault` is NOT recorded in deploy history (it's a live
+  change); to simulate a deploy use `scripts/deploy.sh`.
 
 Facts from M2 the M3 tools depend on (details: docs/milestones/M2-demo-system.md):
 - `make up` / `make down` / `make urls`. Docker Desktop must be running (`open -a Docker`).
@@ -55,13 +69,11 @@ Facts from M2 the M3 tools depend on (details: docs/milestones/M2-demo-system.md
 
 Open items carried forward from M1 (see docs/milestones/M1-first-llm-call.md §8):
 - Groq adapter not verified live; needs `GROQ_API_KEY` in `.env`.
-- The owner's `.env` may still contain `LLM_MODEL=gemini-2.5-flash` (retired, 404). It must be
-  blank or `gemini-3.5-flash`. Do not edit `.env` yourself; tell the owner.
-- M3: Gemini 3 function calling needs "thought signatures" sent back with tool calls.
-  `Message` has no field for provider data yet. Add one before the agent loop.
-- M3: Gemini can't combine JSON mode with tools; the final Diagnosis in the agent loop
-  needs another mechanism (e.g. a `submit_diagnosis` tool or a final tool-less call).
-- M4: compare temperature 0.1 vs 1.0 for Gemini 3.x (D-018); check confidence calibration.
+- The owner's `.env` still contains `LLM_MODEL=gemini-2.5-flash` (retired, 404) as of 2026-12-17.
+  It must be blank (-> gemini-3.5-flash-lite). Do not edit `.env` yourself; tell the owner.
+  Until then, prefix live runs with `LLM_MODEL=gemini-3.5-flash-lite LLM_MIN_INTERVAL_SECONDS=12`.
+- M4: compare temperature 0.1 vs 1.0 for Gemini 3.x (D-018); check confidence calibration
+  (agent said 1.00 on both M3 runs); compare flash-lite vs flash/other providers (D-035).
 
 ## Language split
 
@@ -76,8 +88,9 @@ Open items carried forward from M1 (see docs/milestones/M1-first-llm-call.md §8
 
 ```
 pyproject.toml, uv.lock   one Python project at the ROOT; `agent/` is the package
-agent/                    config.py, llm/ (interface, gemini, groq, retry, call_log, fake,
-                          factory), models.py, diagnose_v1.py; tools/, agent.py (M3)
+agent/                    config.py, llm/ (interface, gemini, groq, retry, pacing, call_log,
+                          fake, factory), models.py, diagnose_v1.py (M1), tools/ (5 tools +
+                          registry), agent.py (loop), investigate.py (CLI), runs/ (ignored)
 examples/                 4 hand-written incidents for diagnose_v1 (alert + 20 log lines)
 services/                 3 Spring Boot services (Maven, shared Dockerfile, `make java-test`)
 infra/                    docker-compose.yml, env/ (defaults), runtime/ (deploy overrides, ignored),

@@ -72,7 +72,7 @@ public class OrderClient {
         } catch (ResourceAccessException e) {
             boolean timedOut = e.getCause() instanceof SocketTimeoutException;
             log.error("{} to {} failed after {}ms: {}", what, DEPENDENCY, millisSince(start),
-                    e.getMessage());
+                    timedOut ? e.getCause().getMessage() : e.getMessage());
             throw new DownstreamException(DEPENDENCY,
                     timedOut ? HttpStatus.GATEWAY_TIMEOUT : HttpStatus.SERVICE_UNAVAILABLE,
                     (timedOut ? "Timed out calling " : "Could not reach ") + DEPENDENCY);

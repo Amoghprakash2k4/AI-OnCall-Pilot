@@ -46,3 +46,23 @@ async def test_does_not_retry_request_errors() -> None:
     with pytest.raises(LLMRequestError):
         await client.generate("sys", [Message.user("hi")])
     assert len(inner.calls) == 1 and sleep.delays == []
+
+
+def test_gemini_retry_delay_from_message_text() -> None:
+    from agent.llm.gemini import _retry_delay_seconds
+
+    assert _retry_delay_seconds("Quota exceeded ... Please retry in 36.81449877s.") == 36.81449877
+    assert _retry_delay_seconds([{"@type": "RetryInfo", "retryDelay": "17s"}]) == 17
+    assert _retry_delay_seconds("no hint here") is None
+
+
+async def test_pacing_spaces_out_calls() -> None:
+    import time
+
+    from agent.llm.pacing import PacedLLMClient
+
+    client = PacedLLMClient(FakeLLMClient(["a", "b", "c"]), min_interval_seconds=0.1)
+    start = time.monotonic()
+    for _ in range(3):
+        await client.generate("s", [Message.user("q")])
+    assert time.monotonic() - start >= 0.2  # 3 calls -> at least 2 gaps

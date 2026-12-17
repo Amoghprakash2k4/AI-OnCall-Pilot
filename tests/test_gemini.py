@@ -63,3 +63,37 @@ def test_translate_error() -> None:
     assert isinstance(translate_error(err(503)), LLMServerError)
     bad_model = translate_error(err(404, "model not found"))
     assert isinstance(bad_model, LLMRequestError) and "LLM_MODEL" in str(bad_model)
+
+
+def test_thought_signature_round_trip() -> None:
+    """Gemini 3 needs the signature it attached to a function call sent back with it."""
+    response = types.GenerateContentResponse(
+        candidates=[
+            types.Candidate(
+                content=types.Content(
+                    role="model",
+                    parts=[
+                        types.Part(
+                            function_call=types.FunctionCall(name="get_logs", args={}),
+                            thought_signature=b"\x00secret\xff",
+                        )
+                    ],
+                )
+            )
+        ]
+    )
+    call = parse_response(response, "m", 1.0).tool_calls[0]
+    assert call.provider_metadata  # stored as base64 text, JSON-safe
+
+    contents = to_contents(
+        [
+            Message.user("q"),
+            Message.assistant("", [call]),
+            Message.tool_result(call, "r"),
+            Message.user("last step"),
+        ]
+    )
+    assert contents[1].parts[0].thought_signature == b"\x00secret\xff"
+    # the follow-up user text joins the tool-result turn (Gemini wants one user turn)
+    assert [c.role for c in contents] == ["user", "model", "user"]
+    assert contents[2].parts[1].text == "last step"
