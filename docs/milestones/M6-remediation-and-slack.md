@@ -218,8 +218,11 @@ caffeinate -i make eval-fix N=fix-flash-lite     # the fix_resolved eval (~1 h)
   another service: all refused. Replaying the original idempotency key returned the first
   result; the service was not restarted again.
 - fix_resolved eval: see §6.1.
-- **Not verified live: Slack.** It needs the owner's workspace tokens. The builders,
-  click handling and notifier are tested with a fake Slack client.
+- **Slack, live (2026-12-17, `INC-20261217-154457-d9f1`):** `make slack` connected over
+  Socket Mode; payment-service down → incident posted to the channel, related alert
+  grouped, diagnosis + Approve/Reject in the thread → the owner clicked Approve (audited as
+  `slack:U0CUERB857S`, 9 s after the request) → restarted, healthy after 10 s → alerts clear
+  for 60 s → resolved, RCA posted in the thread. 3 min 5 s from incident opened to resolved.
 
 ### 6.1 fix_resolved eval results
 

@@ -26,7 +26,7 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 | M3 | Tools + agent loop | **Done** (2026-12-17): live 2/2 faults diagnosed (6 and 3 steps) |
 | M4 | Fault injection + evaluation | **Done** (2026-12-17): 50 runs, 100% service, 64% correct (68% audited) |
 | M5 | MCP servers | **Done** (2026-12-17): read-only servers, `--tools=local|mcp`, live parity |
-| M6 | Remediation with approval, durable runs, Slack | **Done** (2026-12-17): fix_resolved 7/10, 0 wrong actions; Slack untested live |
+| M6 | Remediation with approval, durable runs, Slack | **Done** (2026-12-17): fix_resolved 7/10, 0 wrong actions; Slack verified live |
 | M7 | README, demo, resume polish | **Done** (2026-12-17): README, demo GIF + script, resume notes |
 
 **All milestones done.** Open follow-ups, in order:
@@ -36,8 +36,7 @@ explain every file in an interview, so prefer simple, explicit code over clever 
    docs/demo.md, M4 doc §7, M7 doc §3; commit results.jsonl + report.md (D-061).
 2. Demo GIF: recorded (docs/demo.gif). Re-record with `vhs scripts/demo.tape` (vhs + ttyd installed
    via brew) when the output changes; the stack must be up and quiet.
-3. Slack live check once the owner creates the app (agent/slack/README.md), `make slack`.
-4. Experiments: prompt v2 (dig past the symptom; restart resets runtime state, which would
+3. Experiments: prompt v2 (dig past the symptom; restart resets runtime state, which would
    fix the 3 fix_resolved misses), temperature, Groq as agent, eval with `--tools mcp`.
 
 From M6 (details: docs/milestones/M6-remediation-and-slack.md):
@@ -51,7 +50,8 @@ From M6 (details: docs/milestones/M6-remediation-and-slack.md):
   the agent; `stdio_servers()` defaults to the read-only servers.
 - `investigate(checkpoint=, resume=)` resumes from a saved RunRecord.
 - Slack: `agent/slack/` (Bolt Socket Mode). Needs SLACK_BOT_TOKEN, SLACK_APP_TOKEN,
-  SLACK_CHANNEL_ID (+ optional SLACK_APPROVER_IDS) in the owner's .env. Not verified live.
+  SLACK_CHANNEL_ID (+ optional SLACK_APPROVER_IDS) in the owner's .env (set 2026-12-17; the
+  bot lacks channels:read, so conversations.info returns missing_scope: expected). Verified live.
 - fix_resolved eval: `eval/fix.py`, expected actions in each scenario's `expected.actions`;
   results in eval/results/fix-flash-lite/fix_report.md: 7/10; misses = agent escalated instead
   of restarting for live-setting/CPU faults (too cautious, never a wrong action).
