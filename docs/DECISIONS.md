@@ -673,3 +673,21 @@ is SSPL/ELv2/AGPL vs Apache-2.0 for Jaeger/Prometheus. *Elastic's strength*, fre
 search and Kibana analytics over huge volumes, is not what this project exercises.
 **Consequences.** The agent depends on tools, not backends: moving logs to Elasticsearch
 means rewriting `agent/tools/logs.py` only. Jaeger can itself use Elasticsearch as storage.
+
+## D-061: Headline numbers never mix judge rubric versions
+**Context.** The M4 regrade to judge rubric rev 2 is limited by the free judge's daily
+token cap, so for about a day some rows are rev 2 and most are rev 1.
+**Decision.** README and resume quote the complete rev-1 result (64%, 68% after the hand
+audit) until all 50 rows are rev 2; then they switch to rev 2 in one commit.
+**Alternatives rejected.** *Quote the partial mix*: a number that is neither rubric's
+answer. *Switch the judge to another provider to finish faster*: a different judge model is
+a different measuring instrument; its grades aren't comparable to the 6 already done.
+**Consequences.** The working copy's results.jsonl is committed only when the regrade is complete.
+
+## D-062: Demo GIF recorded from a live run with VHS, scripted
+**Decision.** `scripts/demo.tape` drives a real terminal session (inject, incident, approve,
+RCA) and VHS renders it to `docs/demo.gif`, sped up 4x.
+**Alternatives rejected.** *Screen recording by hand*: not reproducible, retakes cost the
+full 4 minutes plus manual editing. *Mocked/replayed output*: a demo of an agent should be
+the agent; the README says it is a real run.
+**Consequences.** Needs `brew install vhs`; output differs slightly per run (live LLM).

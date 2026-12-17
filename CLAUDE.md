@@ -27,11 +27,18 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 | M4 | Fault injection + evaluation | **Done** (2026-12-17): 50 runs, 100% service, 64% correct (68% audited) |
 | M5 | MCP servers | **Done** (2026-12-17): read-only servers, `--tools=local|mcp`, live parity |
 | M6 | Remediation with approval, durable runs, Slack | **Done** (2026-12-17): fix_resolved 7/10, 0 wrong actions; Slack untested live |
-| M7 | README, demo, resume polish | Next |
+| M7 | README, demo, resume polish | **Done** (2026-12-17): README, demo script, resume notes; GIF not recorded |
 
-**Next step: Milestone 7** (README with architecture Mermaid + numbers, demo GIF, demo
-script, resume bullets). Before that, if the owner has created the Slack app: `make slack`
-live check (setup agent/slack/README.md).
+**All milestones done.** Open follow-ups, in order:
+1. M4 regrade (judge rubric rev 2): `uv run python -m eval.run --name flash-lite-t0.1 --rejudge`,
+   resumable, limited by Groq's ~200k tokens per rolling 24 h. 6/50 done on 2026-12-17. When
+   all 50 are rev 2: `make report N=flash-lite-t0.1`, update the 64% in README, docs/resume.md,
+   docs/demo.md, M4 doc §7, M7 doc §3; commit results.jsonl + report.md (D-061).
+2. Demo GIF: `brew install vhs` (owner's approval), `make up`, `vhs scripts/demo.tape`, then
+   uncomment the image line in README.
+3. Slack live check once the owner creates the app (agent/slack/README.md), `make slack`.
+4. Experiments: prompt v2 (dig past the symptom; restart resets runtime state, which would
+   fix the 3 fix_resolved misses), temperature, Groq as agent, eval with `--tools mcp`.
 
 From M6 (details: docs/milestones/M6-remediation-and-slack.md):
 - Workflow `agent/incident.py` (IncidentRunner state machine; CLI run/watch/resume/approve/
@@ -149,6 +156,7 @@ eval/                     run.py, judge.py, score.py, report.py, baseline.md, re
 mcp_servers/              common.py, observability/, deploys/ (M5, read-only), remediation/ (M6)
 tests/                    pytest, no live LLM
 docs/milestones/          one explanation doc per milestone (MN-<slug>.md)
+docs/demo.md, resume.md   3-minute demo talk track; resume bullets with sources (M7)
 docs/DECISIONS.md         decision log: why this, why not that
 ```
 
