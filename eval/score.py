@@ -26,6 +26,7 @@ class EvalRow(BaseModel):
     provider: str
     model: str
     temperature: float
+    tools: str = "local"  # where the tools ran: local (in-process) or mcp
     judge_model: str | None
     stop_reason: str | None
     steps: int
@@ -59,6 +60,7 @@ def score_run(
     verdict: Verdict | None,
     judge_model: str | None,
     judge_error: str | None = None,
+    tools: str = "local",
 ) -> EvalRow:
     d = run.diagnosis
     service = d.root_cause_service if d else None
@@ -72,6 +74,7 @@ def score_run(
         provider=run.provider,
         model=run.model,
         temperature=temperature,
+        tools=tools,
         judge_model=judge_model,
         stop_reason=run.stop_reason,
         steps=len(run.steps),

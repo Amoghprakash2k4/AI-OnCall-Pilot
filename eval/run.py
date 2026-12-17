@@ -33,7 +33,7 @@ from agent.llm.base import LLMClient
 from agent.llm.errors import LLMError
 from agent.llm.factory import create_llm_client
 from agent.models import Alert
-from agent.tools import ALL_TOOLS, ToolContext, ToolRegistry
+from agent.tools.sources import TOOL_MODES, open_tools
 from eval.judge import JUDGE_REV, JudgeError, judge
 from eval.score import EvalRow, score_run
 from faults.actions import FaultError, run_actions, wait_for_alert, wait_for_quiet
@@ -117,7 +117,6 @@ async def run_scenario(
     history.unlink(missing_ok=True)  # each injection starts with a clean deploy log
     # The agent reads this scenario's deploy log instead of deploys/history.jsonl.
     agent_settings = settings.model_copy(update={"deploy_history_path": history})
-    registry = ToolRegistry(ALL_TOOLS, ToolContext(agent_settings, http))
     prometheus = str(settings.prometheus_url)
 
     print(f"\n=== {s.id}: {s.title}\n  injecting...", flush=True)
@@ -129,23 +128,33 @@ async def run_scenario(
             await wait_for_alert(
                 http, prometheus, s.alert.name, s.alert.service, s.alert.timeout_seconds
             )
-        for repeat in repeats:
-            alert = await current_alert(http, settings, s, t0)
-            run = await investigate(
-                alert,
-                agent_llm,
-                registry,
-                max_steps=args.max_steps,
-                max_tokens=settings.agent_max_tokens,
-                temperature=args.temperature,
-                runs_dir=out / "runs",
-            )
-            if run.stop_reason == "llm_error":
-                raise StopEval(f"agent LLM failed: {run.error}")
-            verdict, judge_error = await grade(s, run, judge_llm)
-            row = score_run(s, run, repeat, args.temperature, verdict, judge_llm.model, judge_error)
-            append_row(out / "results.jsonl", row)
-            print_row(row)
+        async with open_tools(args.tools, agent_settings, http) as registry:
+            for repeat in repeats:
+                alert = await current_alert(http, settings, s, t0)
+                run = await investigate(
+                    alert,
+                    agent_llm,
+                    registry,
+                    max_steps=args.max_steps,
+                    max_tokens=settings.agent_max_tokens,
+                    temperature=args.temperature,
+                    runs_dir=out / "runs",
+                )
+                if run.stop_reason == "llm_error":
+                    raise StopEval(f"agent LLM failed: {run.error}")
+                verdict, judge_error = await grade(s, run, judge_llm)
+                row = score_run(
+                    s,
+                    run,
+                    repeat,
+                    args.temperature,
+                    verdict,
+                    judge_llm.model,
+                    judge_error,
+                    tools=args.tools,
+                )
+                append_row(out / "results.jsonl", row)
+                print_row(row)
     except FaultError as e:
         print(f"  SKIPPED: fault did not produce its alert: {e}", file=sys.stderr)
     finally:
@@ -210,7 +219,10 @@ async def main_async(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     agent_llm = create_llm_client(settings)
     judge_llm = judge_client(settings, LLMProvider(args.judge_provider))
-    print(f"agent: {agent_llm.provider}/{agent_llm.model} (temperature {args.temperature})")
+    print(
+        f"agent: {agent_llm.provider}/{agent_llm.model} (temperature {args.temperature}, "
+        f"tools: {getattr(args, 'tools', 'local')})"
+    )
     print(f"judge: {judge_llm.provider}/{judge_llm.model}\nresults: {out}")
 
     if args.rejudge:
@@ -249,6 +261,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--temperature", type=float, default=0.1)
     parser.add_argument("--max-steps", type=int, default=12)
+    parser.add_argument("--tools", choices=TOOL_MODES, default="local", help="local or mcp")
     parser.add_argument("--judge-provider", default="GROQ", choices=[p.value for p in LLMProvider])
     parser.add_argument(
         "--cooldown",

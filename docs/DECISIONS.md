@@ -53,6 +53,10 @@ Format: **Context** (the problem) · **Decision** · **Alternatives rejected** �
 | D-044 | M4 | Each scenario gets its own deploy log |
 | D-045 | M4 | CPU limits, resource alerts and resources in the health tool |
 | D-046 | M4 | The judge is versioned and audited by a human |
+| D-047 | M5 | MCP servers wrap the existing ToolRegistry (low-level SDK Server) |
+| D-048 | M5 | Two servers, split by data domain |
+| D-049 | M5 | stdio transport, servers started per run |
+| D-050 | M5 | The agent loop depends on a ToolSource protocol |
 
 ---
 
@@ -526,3 +530,42 @@ as "judge X%, audited Y%".
 gap in the ground truth every time). *Silently fix and rerun*: hides that the measurement
 changed.
 **Consequences.** Every new eval needs an audit pass, ~10 minutes for ~15 misses.
+
+## D-047: MCP servers wrap the existing ToolRegistry (low-level SDK Server)
+**Context.** The official `mcp` Python SDK (2.3) offers a decorator API (FastMCP /
+MCPServer) that derives each tool's schema from a Python function signature, and a
+low-level `Server` where we supply the tool list ourselves.
+**Decision.** Low-level `Server` with `on_list_tools` / `on_call_tool` handlers that
+delegate to the same `ToolRegistry` the agent uses locally.
+**Alternatives rejected.** *FastMCP decorators*: they would produce different schemas and
+descriptions from the ones we tuned in M3, and duplicate validation and error handling.
+Local vs MCP would no longer be comparable. *Hand-written JSON-RPC*: the SDK handles
+protocol versions, the handshake and cancellation, and it's the official implementation.
+**Consequences.** One source of truth for tools; tests assert parity. MCP is a transport
+choice, not a second implementation.
+
+## D-048: Two servers, split by data domain
+**Decision.** `oncall-observability` (metrics, logs, traces, health) and `oncall-deploys`
+(change history). Write actions come later in a separate `remediation` server (M6).
+**Alternatives rejected.** *One server with everything*: it would mix "what is happening"
+with "what changed", which are owned by different systems (observability stack vs CI/CD)
+and get different credentials in real life. *One server per backend* (Prometheus, Loki,
+Jaeger): `get_service_health` and the trace summaries combine sources, so the split by
+backend would leak implementation details into the tool boundary.
+**Consequences.** Tool names must be unique across servers; the client refuses duplicates.
+
+## D-049: stdio transport, servers started per run
+**Decision.** `McpToolRegistry` launches each server as a subprocess (stdio) when an
+investigation (or eval scenario) starts, and stops it at the end. Settings are passed as
+env vars (URLs, `DEPLOY_HISTORY_PATH`, so the eval's per-scenario deploy log works).
+**Alternatives rejected.** *Streamable HTTP, long-running*: needs ports, process
+supervision and auth for little gain on one machine. The client code already accepts a URL
+(`mcp.Client` takes one), so moving later is a config change.
+**Consequences.** ~0.9 s startup per run (measured); <1 ms per call.
+
+## D-050: The agent loop depends on a ToolSource protocol
+**Decision.** `ToolSource` = `specs()` + `call_all()`. ToolRegistry and McpToolRegistry
+both satisfy it (structural typing, no base class). `agent.tools.sources.open_tools(mode)`
+is the one place that picks the implementation.
+**Why.** The loop needs only those two operations; a protocol keeps it ignorant of
+transports, and tests can pass either.

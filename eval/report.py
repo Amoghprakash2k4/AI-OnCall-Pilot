@@ -90,7 +90,8 @@ def report(folder: Path) -> str:
     out = [
         f"# Eval: {folder.name}",
         "",
-        f"Agent **{first.provider}/{first.model}** at temperature {first.temperature}; "
+        f"Agent **{first.provider}/{first.model}** at temperature {first.temperature}, "
+        f"tools {first.tools}; "
         f"judge {first.judge_model}. {len(rows)} runs, "
         f"{min(r.started_at for r in rows):%Y-%m-%d %H:%M} to "
         f"{max(r.started_at for r in rows):%H:%M} UTC.",

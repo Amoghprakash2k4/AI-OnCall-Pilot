@@ -17,7 +17,8 @@ from agent.agent import DEFAULT_TEMPERATURE, RunRecord, StepRecord, investigate,
 from agent.config import get_settings
 from agent.llm import LLMError, create_llm_client
 from agent.models import Alert, Severity
-from agent.tools import ALL_TOOLS, SERVICES, ToolContext, ToolRegistry
+from agent.tools import SERVICES
+from agent.tools.sources import TOOL_MODES, open_tools
 
 
 async def alert_from_prometheus(
@@ -93,18 +94,18 @@ async def main_async(args: argparse.Namespace) -> int:
             http, str(settings.prometheus_url), args.alert, args.service
         )
         print(f"Investigating {alert.name} on {alert.service}: {alert.description}")
-        print(f"({llm.provider}/{llm.model}, max {args.max_steps} steps)")
-        registry = ToolRegistry(ALL_TOOLS, ToolContext(settings, http))
-        run = await investigate(
-            alert,
-            llm,
-            registry,
-            max_steps=args.max_steps,
-            max_tokens=settings.agent_max_tokens,
-            temperature=args.temperature,
-            runs_dir=settings.agent_runs_dir,
-            on_step=print_step,
-        )
+        print(f"({llm.provider}/{llm.model}, max {args.max_steps} steps, tools: {args.tools})")
+        async with open_tools(args.tools, settings, http) as registry:
+            run = await investigate(
+                alert,
+                llm,
+                registry,
+                max_steps=args.max_steps,
+                max_tokens=settings.agent_max_tokens,
+                temperature=args.temperature,
+                runs_dir=settings.agent_runs_dir,
+                on_step=print_step,
+            )
     print_result(run)
     if run.error:
         print(f"\nStopped early: {run.error[:500]}", file=sys.stderr)
@@ -119,6 +120,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--service", required=True, choices=SERVICES)
     parser.add_argument("--max-steps", type=int, default=settings.agent_max_steps)
     parser.add_argument("--temperature", type=float, default=DEFAULT_TEMPERATURE)
+    parser.add_argument(
+        "--tools", choices=TOOL_MODES, default="local", help="run tools in-process or via MCP"
+    )
     args = parser.parse_args(argv)
     try:
         return asyncio.run(main_async(args))

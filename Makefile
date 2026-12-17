@@ -44,8 +44,8 @@ urls:  ## Where everything is
 	@echo "Jaeger      http://localhost:16686"
 	@echo "Loki        http://localhost:3100 (query it from Grafana > Explore)"
 
-investigate:  ## Run the agent: make investigate A=HighLatency S=gateway-service
-	uv run python -m agent.investigate --alert $(A) --service $(S)
+investigate:  ## Run the agent: make investigate A=HighLatency S=gateway-service [ARGS=--tools=mcp]
+	uv run python -m agent.investigate --alert $(A) --service $(S) $(ARGS)
 
 inject:  ## Inject one fault, wait for its alert, undo: make inject F=payment_latency [ARGS=--keep]
 	uv run python -m faults.inject $(F) $(ARGS)

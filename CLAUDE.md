@@ -25,11 +25,24 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 | M2 | Demo services + observability stack | **Done** (2026-12-17): all Done-when checks passed live |
 | M3 | Tools + agent loop | **Done** (2026-12-17): live 2/2 faults diagnosed (6 and 3 steps) |
 | M4 | Fault injection + evaluation | **Done** (2026-12-17): 50 runs, 100% service, 64% correct (68% audited) |
-| M5 | MCP servers | Next |
-| M6 | Remediation with approval, durable runs, Slack | Not started |
+| M5 | MCP servers | **Done** (2026-12-17): read-only servers, `--tools=local|mcp`, live parity |
+| M6 | Remediation with approval, durable runs, Slack | Next |
 | M7 | README, demo, resume polish | Not started |
 
-**Next step: Milestone 5** (MCP servers, read-only, `--tools=local|mcp`). Spec in "Milestone specs".
+**Next step: Milestone 6** (remediation server with allow-list + approval + idempotency +
+audit log; SQLite checkpoints; Slack Bolt Socket Mode; RCA drafts; fix_resolved eval).
+
+From M5 (details: docs/milestones/M5-mcp-servers.md):
+- MCP SDK `mcp` 2.3 (API differs from 1.x: `mcp.Client(target)`, low-level
+  `Server(name, on_list_tools=..., on_call_tool=..., lifespan=...)`, types use snake_case
+  fields e.g. `input_schema`, `is_error`, `read_only_hint`). Inspect `.venv/.../mcp` before
+  assuming an API.
+- Servers: `mcp_servers/observability`, `mcp_servers/deploys` (read-only, wrap ToolRegistry via
+  `mcp_servers/common.build_server`). Client: `agent/tools/mcp_client.McpToolRegistry`;
+  mode switch `agent/tools/sources.open_tools`; `--tools local|mcp` on investigate and eval.run.
+- M6 remediation server should reuse `build_server` but with destructive annotations and an
+  approval gate; keep it a SEPARATE server (D-048).
+- Not done: eval with `--tools mcp` (needs Groq judge quota).
 
 From M4 (details: docs/milestones/M4-fault-injection-and-eval.md, results eval/results/flash-lite-t0.1/):
 - 10 scenarios in `faults/scenarios/*.yaml`; check one with `make inject F=<id>` (no LLM).
@@ -38,8 +51,9 @@ From M4 (details: docs/milestones/M4-fault-injection-and-eval.md, results eval/r
 - ALWAYS run long jobs under `caffeinate -i` (the Mac sleeps after 1 min; the stack freezes).
 - Judge = Groq gpt-oss-120b; its free cap is 200k tokens/DAY (~50 judgments). PENDING:
   `uv run python -m eval.run --name flash-lite-t0.1 --rejudge` to regrade all 50 runs with
-  JUDGE_REV 2 (started 2026-12-17, hit the cap after 9). Then `make report N=flash-lite-t0.1`
-  and update the numbers in the M4 doc §7, README and resume notes.
+  JUDGE_REV 2. Status 2026-12-17: 3/50 regraded (saved in the working copy's results.jsonl, NOT
+  committed; 2 of the 3 flipped correct->partial). Finish, then `make report N=flash-lite-t0.1`,
+  commit results.jsonl + report.md, and update the numbers in the M4 doc §7 and README.
 - Findings to act on: agent finds the service (100%) but stops at the symptom (db_lock 0/5,
   memory_leak 1/5, payment_errors 2/5, cpu_hog 2/5); confidence uncalibrated (Brier 0.39).
   Next experiments listed in M4 doc §7 (prompt v2, temperature, other providers).
@@ -115,7 +129,7 @@ scripts/                  deploy.sh/.py, generate_dashboards.py
 deploys/                  history.jsonl (runtime, git-ignored)
 faults/                   scenarios/*.yaml, scenario.py, actions.py, inject.py (M4)
 eval/                     run.py, judge.py, score.py, report.py, baseline.md, results/<name>/ (M4)
-mcp_servers/              observability/, deploys/ (M5), remediation/ (M6)
+mcp_servers/              common.py, observability/, deploys/ (M5, read-only), remediation/ (M6)
 tests/                    pytest, no live LLM
 docs/milestones/          one explanation doc per milestone (MN-<slug>.md)
 docs/DECISIONS.md         decision log: why this, why not that

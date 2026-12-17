@@ -33,7 +33,8 @@ from agent.diagnose_v1 import parse_diagnosis
 from agent.llm.base import LLMClient, Message, ToolCall, ToolSpec
 from agent.llm.errors import LLMError
 from agent.models import CATEGORY_GUIDE, Alert, Category, Diagnosis, FixRisk
-from agent.tools import SERVICES, ToolRegistry
+from agent.tools import SERVICES
+from agent.tools.registry import ToolSource
 
 SUBMIT = "submit_diagnosis"
 DEFAULT_TEMPERATURE = 0.1
@@ -196,7 +197,7 @@ def build_task(alert: Alert, now: datetime) -> str:
 async def investigate(
     alert: Alert,
     llm: LLMClient,
-    registry: ToolRegistry,
+    registry: ToolSource,
     *,
     max_steps: int = 12,
     max_tokens: int = 200_000,
@@ -282,7 +283,7 @@ async def investigate(
 
 
 async def _run_calls(
-    calls: list[ToolCall], registry: ToolRegistry, messages: list[Message], step: StepRecord
+    calls: list[ToolCall], registry: ToolSource, messages: list[Message], step: StepRecord
 ) -> Diagnosis | None:
     """Run the tool calls of one reply; return a Diagnosis if a valid one was submitted."""
     results = {

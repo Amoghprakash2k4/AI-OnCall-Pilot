@@ -15,7 +15,7 @@ its PromQL. A crash would end the whole investigation over one bad query.
 import asyncio
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 from pydantic import ValidationError
@@ -36,6 +36,15 @@ class ToolResult:
     content: str
     ok: bool
     latency_ms: float
+
+
+class ToolSource(Protocol):
+    """What the agent loop needs from a set of tools. Implemented by ToolRegistry (tools
+    run in this process) and McpToolRegistry (tools run in MCP servers)."""
+
+    def specs(self) -> list[ToolSpec]: ...
+
+    async def call_all(self, calls: list[ToolCall]) -> list[ToolResult]: ...
 
 
 def schema_for(tool: Tool) -> dict[str, Any]:
