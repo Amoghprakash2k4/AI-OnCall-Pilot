@@ -49,8 +49,9 @@ so far; the published numbers stay rev 1 until all 50 are, so the headline never
 rubric versions (D-061). After it finishes: `make report N=flash-lite-t0.1`, update
 README/resume numbers, commit.
 
-**Not done: the demo GIF.** Recording needs VHS (`brew install vhs`, which also installs
-ttyd and ffmpeg) and a live run; `scripts/demo.tape` is ready.
+**Demo GIF:** recorded 2026-12-17 with VHS (`brew install vhs ttyd`) from a live run:
+`docs/demo.gif`, 1300x800, ~430 KB, 4x speed. Re-record any time with `vhs scripts/demo.tape`
+(stack up and quiet first).
 
 ## 4. How to run / record
 

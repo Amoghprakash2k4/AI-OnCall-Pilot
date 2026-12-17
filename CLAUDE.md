@@ -27,15 +27,15 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 | M4 | Fault injection + evaluation | **Done** (2026-12-17): 50 runs, 100% service, 64% correct (68% audited) |
 | M5 | MCP servers | **Done** (2026-12-17): read-only servers, `--tools=local|mcp`, live parity |
 | M6 | Remediation with approval, durable runs, Slack | **Done** (2026-12-17): fix_resolved 7/10, 0 wrong actions; Slack untested live |
-| M7 | README, demo, resume polish | **Done** (2026-12-17): README, demo script, resume notes; GIF not recorded |
+| M7 | README, demo, resume polish | **Done** (2026-12-17): README, demo GIF + script, resume notes |
 
 **All milestones done.** Open follow-ups, in order:
 1. M4 regrade (judge rubric rev 2): `uv run python -m eval.run --name flash-lite-t0.1 --rejudge`,
    resumable, limited by Groq's ~200k tokens per rolling 24 h. 6/50 done on 2026-12-17. When
    all 50 are rev 2: `make report N=flash-lite-t0.1`, update the 64% in README, docs/resume.md,
    docs/demo.md, M4 doc §7, M7 doc §3; commit results.jsonl + report.md (D-061).
-2. Demo GIF: `brew install vhs` (owner's approval), `make up`, `vhs scripts/demo.tape`, then
-   uncomment the image line in README.
+2. Demo GIF: recorded (docs/demo.gif). Re-record with `vhs scripts/demo.tape` (vhs + ttyd installed
+   via brew) when the output changes; the stack must be up and quiet.
 3. Slack live check once the owner creates the app (agent/slack/README.md), `make slack`.
 4. Experiments: prompt v2 (dig past the symptom; restart resets runtime state, which would
    fix the 3 fix_resolved misses), temperature, Groq as agent, eval with `--tools mcp`.
@@ -196,7 +196,7 @@ UV_PYTHON=3.12 uv run python -m agent.diagnose_v1 examples/db_timeout.json   # l
    alternatives rejected and why, consequences). Never rewrite old decisions; if one is
    reversed, add a new entry that supersedes it.
 5. Update **Status** above and the "Next step" line. Update root README status line.
-6. Commit with message `Milestone N: <topic>` and push to `origin main`
+6. Commit with message `Milestone N: <topic>` (no Co-Authored-By trailer) and push to `origin main`
    (https://github.com/Amoghprakash2k4/AI-OnCall-Pilot). Then check CI.
 
 ## Environment problems (read before running anything)
@@ -207,8 +207,11 @@ UV_PYTHON=3.12 uv run python -m agent.diagnose_v1 examples/db_timeout.json   # l
 - **Python version:** the owner's shell exports `UV_PYTHON=/usr/local/bin/python3` (3.13). The
   Makefile and CI force `UV_PYTHON=3.12`. When running uv by hand, prefix
   `UV_PYTHON=3.12`.
-- **Commit identity:** the global git identity is the owner's work email. It has been pointed
-  out to them; do not change git author config without explicit approval.
+- **Commit identity:** this repo's LOCAL git config is `Amoghprakash2k4 <143121631+Amoghprakash2k4@users.noreply.github.com>`
+  (set 2026-12-17 at the owner's request; history was rewritten from the old work identity, backup
+  branch `backup/before-author-rewrite`, local only). Do not change it.
+- **No Claude attribution:** the owner asked that Claude not appear as a contributor. Never add
+  `Co-Authored-By: Claude` (or similar) trailers to commits or PRs in this repo.
 - **Untracked leftovers:** an old Gradle Spring Initializr skeleton (`build.gradle`,
   `src/`, `gradlew`, ...) and a stray `.en` file sit in the root, untracked. Never
   stage them; stage files by explicit path, not `git add .`. The owner may delete them.

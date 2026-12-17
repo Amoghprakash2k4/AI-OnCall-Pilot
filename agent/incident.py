@@ -25,6 +25,7 @@ remediation MCP server, which checks the approval again before acting.
 
 import argparse
 import asyncio
+import getpass
 import json
 import sys
 import time
@@ -97,8 +98,9 @@ class ConsoleNotifier:
         )
         if self.interactive:
             answer = await asyncio.to_thread(input, "   Approve now? [y/N] ")
+            approved, who = answer.strip().lower() == "y", f"console:{getpass.getuser()}"
             try:
-                self.store.decide(approval.id, answer.strip().lower() == "y", by="console")
+                self.store.decide(approval.id, approved, by=who)
             except ValueError as e:  # decided elsewhere meanwhile, or expired
                 print(f"   ({e})")
 

@@ -14,6 +14,11 @@ Set Theme "Catppuccin Mocha"
 Set TypingSpeed 40ms
 Set PlaybackSpeed 4.0
 
+Hide
+Type "cd ~/Documents/AI_On_Call_Pilot && setopt interactivecomments && export PS1='%F{cyan}oncall-copilot%f $ ' && clear" Enter
+Sleep 1s
+Show
+
 Type "# payment-service is fine. Break it:" Enter
 Type "make inject F=payment_down ARGS=--keep" Enter
 Wait+Screen@240s /FIRING/
@@ -29,5 +34,5 @@ Wait+Screen@600s /audit trail:/
 Sleep 6s
 
 Type "clear" Enter
-Type "head -25 incidents/*/rca.md | tail -22" Enter
+Type "head -22 $(ls -td incidents/*/ | head -1)rca.md" Enter
 Sleep 8s

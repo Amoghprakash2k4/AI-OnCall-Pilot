@@ -9,7 +9,9 @@ evidence, and proposes one remediation (restart or rollback). A person approves 
 Slack button or the CLI; a separate, guarded MCP server executes it. It is measured by
 injecting 10 known faults into 3 Spring Boot services and grading its answers.
 
-<!-- demo GIF: record with `vhs scripts/demo.tape` (see docs/demo.md), then add ![demo](docs/demo.gif) -->
+![demo: payment-service is stopped; the agent finds it, asks for approval, restarts it, verifies, writes the RCA](docs/demo.gif)
+
+*Real run, 4x speed: inject a fault, investigate, approve, restart, verify, RCA.*
 
 > Status: Milestones 0 to 7 done. See [Results](#results) for measured numbers.
 
