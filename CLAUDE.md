@@ -21,7 +21,7 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 | Milestone | Topic | State |
 |---|---|---|
 | M0 | Project setup, config, CI | **Done** (2026-12-16), CI green |
-| M1 | First LLM call, structured output | **Done** (2026-12-16): Gemini live 4/4; Groq only mocked (no key) |
+| M1 | First LLM call, structured output | **Done** (2026-12-16): Gemini live 4/4; Groq live 2026-12-17 |
 | M2 | Demo services + observability stack | **Done** (2026-12-17): all Done-when checks passed live |
 | M3 | Tools + agent loop | **Done** (2026-12-17): live 2/2 faults diagnosed (6 and 3 steps) |
 | M4 | Fault injection + evaluation | Next |
@@ -68,10 +68,11 @@ Facts from M2 the M3 tools depend on (details: docs/milestones/M2-demo-system.md
   PAYMENT_URL, PAYMENT_TIMEOUT_MS, ORDER_TIMEOUT_MS, TOMCAT_MAX_THREADS.
 
 Open items carried forward from M1 (see docs/milestones/M1-first-llm-call.md §8):
-- Groq adapter not verified live; needs `GROQ_API_KEY` in `.env`.
-- The owner's `.env` still contains `LLM_MODEL=gemini-2.5-flash` (retired, 404) as of 2026-12-17.
-  It must be blank (-> gemini-3.5-flash-lite). Do not edit `.env` yourself; tell the owner.
-  Until then, prefix live runs with `LLM_MODEL=gemini-3.5-flash-lite LLM_MIN_INTERVAL_SECONDS=12`.
+- The owner's `.env` (2026-12-17): LLM_PROVIDER=GEMINI, LLM_MODEL blank (-> gemini-3.5-flash-lite),
+  LLM_MIN_INTERVAL_SECONDS=12, GEMINI and GROQ keys set. Never edit `.env` yourself.
+- Groq: default model openai/gpt-oss-120b (llama-3.3 retired). Free tier is tokens-per-minute
+  limited (429 + ~24s waits); run with `LLM_PROVIDER=GROQ LLM_MIN_INTERVAL_SECONDS=2`. It
+  calibrates worse on weak evidence (D-038). Use it as the backup/comparison provider in M4.
 - M4: compare temperature 0.1 vs 1.0 for Gemini 3.x (D-018); check confidence calibration
   (agent said 1.00 on both M3 runs); compare flash-lite vs flash/other providers (D-035).
 

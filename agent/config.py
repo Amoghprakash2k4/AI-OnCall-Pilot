@@ -34,7 +34,7 @@ class LLMProvider(StrEnum):
 # Model used when LLM_MODEL is not set, so switching LLM_PROVIDER alone is enough.
 DEFAULT_MODELS: dict[LLMProvider, str] = {
     LLMProvider.GEMINI: "gemini-3.5-flash-lite",
-    LLMProvider.GROQ: "llama-3.3-70b-versatile",
+    LLMProvider.GROQ: "openai/gpt-oss-120b",
     LLMProvider.ANTHROPIC: "claude-sonnet-5-5",
     LLMProvider.OPENAI: "gpt-5-mini",
 }

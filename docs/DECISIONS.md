@@ -44,6 +44,7 @@ Format: **Context** (the problem) · **Decision** · **Alternatives rejected** �
 | D-035 | M3 | Default Gemini model is gemini-3.5-flash-lite, with call pacing (supersedes D-018's model) |
 | D-036 | M3 | Version and health come from Prometheus, not from the services |
 | D-037 | M3 | Prompt rule: submit once two independent sources agree |
+| D-038 | M3 | Groq default model is openai/gpt-oss-120b |
 
 ---
 
@@ -420,3 +421,16 @@ every service. That is the right shape for the read-only MCP server in M5.
 on the cause, submit. Most investigations need 3 to 6 steps."
 **Consequences.** Fewer steps and tokens. The risk is stopping too early on a misleading
 pair of signals. M4's `noisy_but_healthy` scenario tests this.
+
+## D-038: Groq default model is openai/gpt-oss-120b
+**Context.** The M1 default `llama-3.3-70b-versatile` returned 404 (retired). The Groq key
+lists gpt-oss-120b/20b, qwen3.8-27b, and small or speech models.
+**Decision.** `openai/gpt-oss-120b`: the largest general model on the list, 131k context,
+good tool calling.
+**Measured (2026-12-17).** M1: bad_deploy correct in 2.8 s (Gemini Flash: 22 s), but
+weak_evidence answered with a confident guess (`downstream_failure`, 0.78)
+instead of `unknown`. M3 agent: right service in 9 steps, one tool per step (no parallel
+calls), category `config_error`, and it misread a rollback deploy as evidence. Groq's
+free tier limits tokens per minute: 429s with ~24 s waits on most steps.
+**Consequences.** Groq is the backup provider and the comparison point for M4. It is not
+the default, because it calibrates worse on weak evidence and is rate-limited on long runs.

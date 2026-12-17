@@ -190,6 +190,12 @@ step 1 health shows `payment-service: DOWN (up=0)`; step 2 error logs show order
 "Could not reach payment-service" and the gateway's open circuit breaker; step 3
 submits `downstream_failure` / payment-service, explaining the two-hop cascade. 26 s.
 
+Third run, same slowdown fault, **Groq gpt-oss-120b** (`LLM_PROVIDER=GROQ`, no code change):
+right service (payment-service) in 9 steps, but `config_error` instead of
+`downstream_failure`. It made one tool call per step (no parallelism), hit Groq's
+tokens-per-minute limit on most steps (~24 s waits, handled by the retry wrapper), and cited
+the earlier *rollback* deploy as evidence: a real misreading for M4's judge to catch.
+
 The first attempt (gemini-3.5-flash) was also right in direction, but it spent steps 5-8
 hunting for a config change it had already effectively proven, then ran out of daily quota.
 That led to prompt rule 6 ("as soon as two independent pieces of evidence agree, submit")

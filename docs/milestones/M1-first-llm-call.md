@@ -244,10 +244,10 @@ tail -1 logs/llm_calls.jsonl | python3 -m json.tool  # the full prompt and reply
 
 ## 8. Known gaps and observations
 
-- **Groq not verified live.** The adapter passes 7 tests against a mocked server. To
-  verify: get a free key at console.groq.com, add `GROQ_API_KEY` to `.env`, run with
-  `LLM_PROVIDER=GROQ`. The default Groq model `llama-3.3-70b-versatile` may have been
-  retired; if so the error says so, and you set `LLM_MODEL`.
+- **Groq verified live on 2026-12-17** (after M3): `llama-3.3-70b-versatile` was retired
+  (clear 404 message), so the default became `openai/gpt-oss-120b` (D-038). bad_deploy was
+  correct in 2.8 s; weak_evidence got a confident `downstream_failure` (0.78) instead of
+  `unknown`. Provider switching works with no code change.
 - **Confidence is not well calibrated.** It's 0.95 on every confident answer. M4 will
   check whether confidence predicts correctness.
 - **Fix risk is debatable.** For db_timeout the model suggested killing a Postgres backend
