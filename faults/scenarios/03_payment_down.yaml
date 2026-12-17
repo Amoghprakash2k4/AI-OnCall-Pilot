@@ -1,0 +1,15 @@
+id: payment_down
+title: payment-service is down
+description: The payment-service container is stopped. Orders cannot be paid.
+inject:
+  - {kind: docker, command: stop, service: payment-service}
+undo:
+  - {kind: docker, command: start, service: payment-service}
+alert: {name: HighErrorRate, service: gateway-service}
+expected:
+  services: [payment-service]
+  categories: [downstream_failure]
+  root_cause: >
+    payment-service is down (not running / not reachable). order-service cannot reach it,
+    its circuit breaker opens, order creation fails, and gateway-service returns 5xx.
+  fix: Restart payment-service and find out why it stopped.

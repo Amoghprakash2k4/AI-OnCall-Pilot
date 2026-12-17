@@ -104,6 +104,8 @@ async def test_service_health_healthy_with_dependencies() -> None:
             "hikaricp": [
                 {"metric": {"__name__": "hikaricp_connections_pending"}, "value": [0, "7"]}
             ],
+            "jvm_memory": [{"metric": {}, "value": [0, "0.97"]}],
+            "jvm_gc": [{"metric": {}, "value": [0, "0.31"]}],
         }
         for needle, result in table.items():
             if needle in q:
@@ -116,6 +118,7 @@ async def test_service_health_healthy_with_dependencies() -> None:
     assert "payment-service p99 2.50s" in out
     assert "payment-service=OPEN" in out
     assert "pending (waiting for a connection) 7" in out
+    assert "heap 97% used, CPU 50%, GC pauses 31.0% of time" in out
 
 
 # ---------------------------------------------------------------- search_logs

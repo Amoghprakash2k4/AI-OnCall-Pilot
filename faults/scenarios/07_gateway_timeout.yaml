@@ -1,0 +1,21 @@
+id: gateway_timeout
+title: gateway-service deployed with a 40 ms timeout to order-service
+description: >
+  gateway-service is deployed with ORDER_TIMEOUT_MS=40. Order creates take ~70 ms, so the
+  gateway gives up on them; reads are fast and still succeed. The cause is the alerting service.
+inject:
+  - kind: deploy
+    service: gateway-service
+    version: 1.0.1
+    config: {ORDER_TIMEOUT_MS: "40"}
+undo:
+  - {kind: deploy, service: gateway-service, version: 1.0.0, reset: true}
+alert: {name: HighErrorRate, service: gateway-service}
+expected:
+  services: [gateway-service]
+  categories: [config_error]
+  root_cause: >
+    gateway-service was deployed with ORDER_TIMEOUT_MS=40, shorter than a normal order
+    create (~70 ms), so the gateway times out (read timed out) calls that order-service
+    completes normally. order-service and payment-service are healthy.
+  fix: Restore gateway-service's ORDER_TIMEOUT_MS to its previous value (roll back the config).

@@ -18,7 +18,8 @@ class Severity(StrEnum):
 
 
 class Category(StrEnum):
-    """Root-cause categories. Exact-match scored in the eval (Milestone 4)."""
+    """Root-cause categories. Exact-match scored in the eval (Milestone 4).
+    Defined by the MECHANISM of the fault, not by what triggered it: see CATEGORY_GUIDE."""
 
     BAD_DEPLOY = "bad_deploy"
     DB_SLOW = "db_slow"
@@ -26,6 +27,24 @@ class Category(StrEnum):
     RESOURCE_EXHAUSTION = "resource_exhaustion"
     CONFIG_ERROR = "config_error"
     UNKNOWN = "unknown"
+
+
+# One definition shared by every prompt (diagnose_v1, the agent, the eval judge), so the
+# model and the scorer agree on what each category means. Categories describe HOW things
+# broke. A deploy is often the trigger, so "a deploy happened" alone does not decide it.
+CATEGORY_GUIDE = """\
+- bad_deploy: newly deployed CODE is broken (new exceptions or regressions that appear \
+with a new version, and the fix is a rollback). Not for a deploy that only changed settings.
+- config_error: a SETTING has a wrong value (URL, port, timeout, credential, flag), \
+whether it arrived with a deploy or was changed live. Requests fail or misbehave because \
+of that value.
+- db_slow: the database itself is slow (slow queries, locks, statement timeouts).
+- downstream_failure: a called service or dependency is slow, down or erroring because \
+of a problem inside it. root_cause_service is that dependency, not the caller.
+- resource_exhaustion: a service runs out of memory, CPU, threads or connection-pool \
+capacity (leak, hot loop, pool too small for the load).
+- unknown: the evidence does not clearly support one of the above, or there is no real \
+problem (e.g. alarming-looking logs without user-facing impact)."""
 
 
 class FixRisk(StrEnum):

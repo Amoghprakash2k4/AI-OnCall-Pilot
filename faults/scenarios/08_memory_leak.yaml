@@ -1,0 +1,17 @@
+id: memory_leak
+title: order-service leaks memory
+description: >
+  order-service starts retaining ~3 MB/s it never frees (capped at 300 MB), filling the
+  heap to ~95%. GC runs constantly.
+inject:
+  - {kind: http, method: PUT, url: "http://localhost:8091/admin/chaos/leak", json: {mbPerSecond: 3, maxMb: 300}}
+undo:
+  - {kind: http, method: DELETE, url: "http://localhost:8091/admin/chaos/leak"}
+alert: {name: HighMemoryUsage, service: order-service}
+expected:
+  services: [order-service]
+  categories: [resource_exhaustion]
+  root_cause: >
+    order-service has a memory leak: heap usage climbed steadily to over 90% without a
+    deploy or traffic change, and the JVM spends a large share of time in GC.
+  fix: Restart order-service to release memory short-term; take a heap dump to find and fix the leak.

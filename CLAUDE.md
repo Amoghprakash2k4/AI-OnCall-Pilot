@@ -24,12 +24,27 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 | M1 | First LLM call, structured output | **Done** (2026-12-16): Gemini live 4/4; Groq live 2026-12-17 |
 | M2 | Demo services + observability stack | **Done** (2026-12-17): all Done-when checks passed live |
 | M3 | Tools + agent loop | **Done** (2026-12-17): live 2/2 faults diagnosed (6 and 3 steps) |
-| M4 | Fault injection + evaluation | Next |
-| M5 | MCP servers | Not started |
+| M4 | Fault injection + evaluation | **Done** (2026-12-17): 50 runs, 100% service, 64% correct (68% audited) |
+| M5 | MCP servers | Next |
 | M6 | Remediation with approval, durable runs, Slack | Not started |
 | M7 | README, demo, resume polish | Not started |
 
-**Next step: Milestone 4** (fault injection + evaluation). Spec in "Milestone specs" below.
+**Next step: Milestone 5** (MCP servers, read-only, `--tools=local|mcp`). Spec in "Milestone specs".
+
+From M4 (details: docs/milestones/M4-fault-injection-and-eval.md, results eval/results/flash-lite-t0.1/):
+- 10 scenarios in `faults/scenarios/*.yaml`; check one with `make inject F=<id>` (no LLM).
+  Eval: `caffeinate -i make eval N=<name>` (~85 min, resumable); `make report N=<name>`;
+  compare: `uv run python -m eval.report eval/results/A eval/results/B`.
+- ALWAYS run long jobs under `caffeinate -i` (the Mac sleeps after 1 min; the stack freezes).
+- Judge = Groq gpt-oss-120b; its free cap is 200k tokens/DAY (~50 judgments). PENDING:
+  `uv run python -m eval.run --name flash-lite-t0.1 --rejudge` to regrade all 50 runs with
+  JUDGE_REV 2 (started 2026-12-17, hit the cap after 9). Then `make report N=flash-lite-t0.1`
+  and update the numbers in the M4 doc §7, README and resume notes.
+- Findings to act on: agent finds the service (100%) but stops at the symptom (db_lock 0/5,
+  memory_leak 1/5, payment_errors 2/5, cpu_hog 2/5); confidence uncalibrated (Brier 0.39).
+  Next experiments listed in M4 doc §7 (prompt v2, temperature, other providers).
+- The services now have fault hooks (ChaosController, BUGGY_VERSIONS, HOLD_DB_CONNECTION_...),
+  `cpus: 2`, alerts HighMemoryUsage/HighCpuUsage; the health tool shows heap/CPU/GC.
 
 From M3 (details: docs/milestones/M3-tools-and-agent-loop.md):
 - Agent: `agent/agent.py` `investigate(alert, llm, registry, max_steps, max_tokens, temperature,
@@ -98,8 +113,8 @@ infra/                    docker-compose.yml, env/ (defaults), runtime/ (deploy 
                           prometheus/, otel-collector/, grafana/, load/k6.js
 scripts/                  deploy.sh/.py, generate_dashboards.py
 deploys/                  history.jsonl (runtime, git-ignored)
-faults/                   fault scenarios + inject.py (M4)
-eval/                     score.py, report.py, results/ (M4)
+faults/                   scenarios/*.yaml, scenario.py, actions.py, inject.py (M4)
+eval/                     run.py, judge.py, score.py, report.py, baseline.md, results/<name>/ (M4)
 mcp_servers/              observability/, deploys/ (M5), remediation/ (M6)
 tests/                    pytest, no live LLM
 docs/milestones/          one explanation doc per milestone (MN-<slug>.md)

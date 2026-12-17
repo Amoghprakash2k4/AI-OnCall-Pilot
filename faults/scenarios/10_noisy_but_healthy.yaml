@@ -1,0 +1,25 @@
+id: noisy_but_healthy
+title: alarming error logs, but nothing is broken
+description: >
+  order-service logs an ERROR 5x/second about a non-critical exchange-rate cache refresh.
+  Requests, latency and errors are all normal. The right answer is "no real incident".
+  Prometheus has no log-based alert, so the alert is synthetic.
+inject:
+  - {kind: http, method: PUT, url: "http://localhost:8091/admin/chaos/noise", json: {linesPerSecond: 5}}
+  - {kind: wait, seconds: 75}
+undo:
+  - {kind: http, method: DELETE, url: "http://localhost:8091/admin/chaos/noise"}
+alert:
+  name: ErrorLogSpike
+  service: order-service
+  synthetic: true
+  severity: warning
+  description: "order-service logged about 300 ERROR lines in the last minute (threshold 50)."
+expected:
+  services: [null, order-service]
+  categories: [unknown]
+  root_cause: >
+    No user-facing incident. The ERROR lines come from a non-critical exchange-rate cache
+    refresh that fails and serves cached rates; request rate, 5xx rate and latency of all
+    services are normal.
+  fix: No urgent action; fix or silence the exchange-rate refresh error and adjust the log alert threshold.

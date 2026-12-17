@@ -45,6 +45,14 @@ Format: **Context** (the problem) · **Decision** · **Alternatives rejected** �
 | D-036 | M3 | Version and health come from Prometheus, not from the services |
 | D-037 | M3 | Prompt rule: submit once two independent sources agree |
 | D-038 | M3 | Groq default model is openai/gpt-oss-120b |
+| D-039 | M4 | Categories are defined by mechanism, in one shared text |
+| D-040 | M4 | Faults are built into the demo services, not an external chaos tool |
+| D-041 | M4 | Inject once per scenario, run the agent N times on the live incident |
+| D-042 | M4 | Headline metric = right service AND judge says root cause correct |
+| D-043 | M4 | The judge is a different provider (Groq) at temperature 0 |
+| D-044 | M4 | Each scenario gets its own deploy log |
+| D-045 | M4 | CPU limits, resource alerts and resources in the health tool |
+| D-046 | M4 | The judge is versioned and audited by a human |
 
 ---
 
@@ -434,3 +442,87 @@ calls), category `config_error`, and it misread a rollback deploy as evidence. G
 free tier limits tokens per minute: 429s with ~24 s waits on most steps.
 **Consequences.** Groq is the backup provider and the comparison point for M4. It is not
 the default, because it calibrates worse on weak evidence and is rate-limited on long runs.
+
+## D-039: Categories are defined by mechanism, in one shared text
+**Context.** The M1–M3 text said bad_deploy = "problem began with a deploy or config
+change". With that wording, a deploy that sets a wrong URL is both bad_deploy and
+config_error, so exact-match scoring would be arbitrary.
+**Decision.** `agent.models.CATEGORY_GUIDE` defines each category by HOW things broke
+(broken code, wrong setting, slow DB, failing dependency, exhausted resource, or no real
+problem). The M1 prompt, the agent prompt and the judge all use this one text. Where two
+categories are honestly both right, a scenario lists both (e.g. payment-service slowed
+by a live setting change: downstream_failure or config_error).
+**Alternatives rejected.** *Exactly one right category per scenario*: it penalises
+reasonable answers and measures our wording more than the agent. *No category score*:
+category drives the fix (rollback vs config change vs restart), so it's worth measuring.
+**Consequences.** Category accuracy is reported, but as a secondary metric (D-042).
+
+## D-040: Faults are built into the demo services, not an external chaos tool
+**Decision.** Small fault hooks in the Java services: a version-gated bug
+(`BUGGY_VERSIONS`), a "hold the DB connection during the payment call" flag, and
+`/admin/chaos/{leak,noise,cpu}` endpoints. These come on top of M2's env knobs and
+payment's `/admin/fault`.
+**Alternatives rejected.** *Toxiproxy / Chaos Mesh / Pumba*: they handle network faults
+well, but can't produce "new code throws an NPE" or "a leak inside the JVM", and they add
+another moving part. *Real bugs in branches*: an image rebuild per scenario, which is slow.
+**Consequences.** The faults are realistic in their symptoms (metrics, logs, traces), not in
+their origin. The endpoints are clearly marked "not for production".
+
+## D-041: Inject once per scenario, run the agent N times on the live incident
+**Decision.** For each scenario: inject → wait for the real alert → run the agent 5 times →
+undo → wait until all alerts clear, plus a cooldown.
+**Why.** The question is "how reliable is the agent", and its variance comes from the
+LLM. Re-injecting 5 times would take ~4 h instead of ~2 h and mostly measure timing noise of
+the fault. The cost: later runs see an incident that has lasted a few minutes longer, which
+is still realistic.
+**Consequences.** Runs within a scenario are not fully independent. The report shows
+per-scenario counts, so a scenario that is always right or always wrong is visible.
+
+## D-042: Headline metric = right service AND judge says root cause correct
+**Decision.** `correct` = `root_cause_service` in the accepted list **and** judge verdict
+`root_cause == "correct"`. Also reported: service, category, fix_ok, evidence grounded,
+steps, time, tokens, and calibration (Brier score, confidence buckets).
+**Alternatives rejected.** *Judge only*: it can be fooled by fluent text; the exact service
+match anchors it. *Exact match only*: "payment-service" with a nonsense mechanism would
+count as right.
+**Consequences.** A run the judge couldn't grade is shown as "not judged", not as wrong.
+`--rejudge` grades it later.
+
+## D-043: The judge is a different provider (Groq) at temperature 0
+**Decision.** Default judge: Groq gpt-oss-120b, temperature 0. It sees the ground truth,
+the diagnosis, and the tool outputs the agent saw (capped at 8k chars, so it can check
+grounding). It returns a strict `Verdict` JSON, with one repair retry.
+**Alternatives rejected.** *Same model as the agent*: self-preference bias. *Human
+grading*: the gold standard, but 50 runs per eval config doesn't scale. Spot-check a sample
+instead (the M4 doc lists how).
+**Consequences.** Judge errors are possible. Every incorrect run's judge reasoning is
+listed in the report, so it can be audited.
+
+## D-044: Each scenario gets its own deploy log
+**Decision.** During the eval, `scripts/deploy.py --history` writes to
+`eval/results/<name>/deploys/<scenario>.jsonl`, and the agent's deploy tool reads that file.
+**Why.** Otherwise scenario 4's deploy and rollback show up as "recent deploys" in
+scenario 5, a distraction that depends on run order. Logs and traces can't be isolated the
+same way, so a cooldown between scenarios (60 s after alerts clear) reduces leftovers.
+
+## D-045: CPU limits, resource alerts and resources in the health tool
+**Decision.** Java services get `cpus: 2` (on top of `mem_limit: 512m`). New alert rules:
+HighMemoryUsage (heap > 90%) and HighCpuUsage (> 90%). `get_service_health` now reports
+heap %, CPU % and GC time.
+**Why.** Without a CPU limit, a CPU hog on an 11-core Docker VM doesn't starve anything.
+Without resource numbers in the first tool, the agent would have to guess PromQL for
+memory and CPU.
+
+## D-046: The judge is versioned and audited by a human
+**Context.** Reading every miss of the first eval found two judge bugs: a ground truth
+that didn't mention the real exception text, and a judge input without the alert's start
+time. Two of 50 runs were misgraded on the headline metric; more on "grounded".
+**Decision.** `eval.judge.JUDGE_REV` is stored on each row. `eval.run --rejudge` regrades
+rows from older revisions using the saved transcripts, saving after each run, and keeps
+the old verdict if the judge fails. A human audit is kept next to the results
+(`eval/results/<name>/audit.md`) and included in the report. Headline numbers are quoted
+as "judge X%, audited Y%".
+**Alternatives rejected.** *Trust the judge*: it was wrong in a systematic way (the same
+gap in the ground truth every time). *Silently fix and rerun*: hides that the measurement
+changed.
+**Consequences.** Every new eval needs an audit pass, ~10 minutes for ~15 misses.

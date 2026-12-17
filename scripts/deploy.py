@@ -102,6 +102,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("config", nargs="*", help="KEY=VALUE config overrides")
     parser.add_argument("--reset", action="store_true", help="drop all earlier overrides")
     parser.add_argument("--dry-run", action="store_true", help="print the plan, change nothing")
+    parser.add_argument(
+        "--history", type=Path, default=HISTORY, help="deploy log to append to (eval: per scenario)"
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -134,8 +137,8 @@ def main(argv: list[str] | None = None) -> int:
     if result.returncode != 0:
         print(f"docker compose failed:\n{result.stderr}", file=sys.stderr)
         return 1
-    append_history(record)
-    print(f"  recorded in {HISTORY}")
+    append_history(record, args.history)
+    print(f"  recorded in {args.history}")
     return 0
 
 

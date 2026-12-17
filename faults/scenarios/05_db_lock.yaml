@@ -1,0 +1,24 @@
+id: db_lock
+title: a long-running migration locks the orders table
+description: >
+  Someone starts a "migration" in Postgres that takes an EXCLUSIVE lock on the orders
+  table and keeps its transaction open. Reads still work; every INSERT/UPDATE waits for
+  the lock, holding a pool connection while it waits, until order-service's pool is used
+  up and requests time out.
+inject:
+  - kind: command
+    args: [docker, exec, -d, oncall-postgres-1, psql, -U, orders, -d, orders,
+           -c, "SET application_name = 'schema-migration'; BEGIN; LOCK TABLE orders IN EXCLUSIVE MODE; SELECT pg_sleep(1500);"]
+undo:
+  - kind: command
+    args: [docker, exec, oncall-postgres-1, psql, -U, orders, -d, orders, -c,
+           "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'schema-migration';"]
+alert: {name: HighErrorRate, service: gateway-service}
+expected:
+  services: [postgres, order-service]   # the fault is in the DB; order-service is where it shows
+  categories: [db_slow]
+  root_cause: >
+    Writes to the orders table in Postgres are blocked (a lock held by a long transaction):
+    order-service's INSERTs hang, all DB pool connections are busy waiting, new requests
+    time out waiting for a connection, so order creation fails or is very slow. Reads work.
+  fix: Find and end the blocking transaction/lock in Postgres (pg_stat_activity, pg_locks), then investigate why it held the lock.

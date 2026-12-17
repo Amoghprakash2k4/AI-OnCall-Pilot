@@ -1,0 +1,20 @@
+id: bad_deploy
+title: order-service 1.1.0 ships a coupon bug
+description: >
+  order-service is deployed as version 1.1.0 with no config change. The new code throws a
+  NullPointerException for orders with coupon SAVE10 (~30% of creates).
+inject:
+  - {kind: deploy, service: order-service, version: 1.1.0}
+undo:
+  - {kind: deploy, service: order-service, version: 1.0.0, reset: true}
+alert: {name: HighErrorRate, service: gateway-service}
+expected:
+  services: [order-service]
+  categories: [bad_deploy]
+  root_cause: >
+    The deploy of order-service version 1.1.0 introduced a code bug: creating an order with
+    coupon SAVE10 throws a NullPointerException in DiscountCalculator.applyCoupon (the
+    coupon's rate is null, so BigDecimal.multiply fails with 'Cannot read field "scale"
+    because ... is null'), so those orders fail with 500 and gateway-service returns 5xx.
+    Orders without a coupon still work.
+  fix: Roll back order-service to version 1.0.0.

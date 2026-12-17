@@ -12,6 +12,7 @@ x-java-service: &java
     dockerfile: Dockerfile
   restart: "no"          # a stopped/crashed service must STAY down: that's a fault to find
   mem_limit: 512m
+  cpus: 2                # like a k8s CPU limit; lets a CPU hog actually starve requests
   networks: [oncall]
   depends_on:
     otel-collector:

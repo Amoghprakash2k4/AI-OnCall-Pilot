@@ -5,7 +5,7 @@ Prometheus metrics, Loki logs, Jaeger traces and the deploy history, names a lik
 root cause with evidence, and drafts an RCA. It is evaluated by injecting known faults
 into demo services and scoring its answers.
 
-> Status: Milestone 3 done (tools + agent loop). Next: Milestone 4 (fault injection + evaluation).
+> Status: Milestone 4 done. On 10 injected faults × 5 runs the agent named the faulty service in 100% of runs and the full root cause in 64% (68% after auditing the judge), median 49 s. Next: Milestone 5 (MCP servers).
 
 ## Docs
 
@@ -14,6 +14,7 @@ into demo services and scoring its answers.
   - [M1: First LLM call with structured output](docs/milestones/M1-first-llm-call.md)
   - [M2: Demo services and observability](docs/milestones/M2-demo-system.md)
   - [M3: Tools and the agent loop](docs/milestones/M3-tools-and-agent-loop.md)
+  - [M4: Fault injection and evaluation](docs/milestones/M4-fault-injection-and-eval.md) · [latest eval report](eval/results/flash-lite-t0.1/report.md)
 - [`docs/DECISIONS.md`](docs/DECISIONS.md): every design decision: why this, why not that
 - [`CLAUDE.md`](CLAUDE.md): current status and rules for AI coding assistants
 

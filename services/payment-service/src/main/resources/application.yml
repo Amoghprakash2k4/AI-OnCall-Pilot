@@ -7,6 +7,8 @@ server:
   tomcat:
     threads:
       max: ${TOMCAT_MAX_THREADS:200}
+      # Tomcat requires min-spare <= max; 1 allows TOMCAT_MAX_THREADS=1 (fault scenario)
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:1}
     # exposes tomcat_threads_busy_threads / tomcat_threads_config_max_threads
     mbeanregistry:
       enabled: true

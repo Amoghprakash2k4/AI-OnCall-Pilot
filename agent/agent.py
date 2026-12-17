@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field, ValidationError
 from agent.diagnose_v1 import parse_diagnosis
 from agent.llm.base import LLMClient, Message, ToolCall, ToolSpec
 from agent.llm.errors import LLMError
-from agent.models import Alert, Category, Diagnosis, FixRisk
+from agent.models import CATEGORY_GUIDE, Alert, Category, Diagnosis, FixRisk
 from agent.tools import SERVICES, ToolRegistry
 
 SUBMIT = "submit_diagnosis"
@@ -71,16 +71,15 @@ submit_diagnosis rules:
 the alert fired.
 - evidence: concrete facts with numbers, each naming the tool it came from, e.g. \
 "get_slow_traces(gateway-service): 85% of self-time in payment-service 'POST /charge'".
-- category: bad_deploy (problem began with a deploy or config change), db_slow (slow \
-queries, locks, DB pool waits caused by the database), downstream_failure (a called \
-service is slow, down or erroring), resource_exhaustion (memory, CPU, threads or pools \
-used up without a slower dependency causing it), config_error (wrong URL, credential, \
-flag or setting), unknown.
+- category: by the mechanism of the fault (see Categories below).
 - fix_risk: low = safe and reversible (rollback, restart); medium = changes behaviour \
 or capacity; high = could lose data or cause an outage.
 
 You have at most {max_steps} steps (one step = one reply from you). Never repeat an \
-identical tool call."""
+identical tool call.
+
+Categories:
+""" + CATEGORY_GUIDE.replace("{", "{{").replace("}", "}}")
 
 NUDGE = (
     "You replied without calling a tool. Continue investigating with the tools, or call "

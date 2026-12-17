@@ -1,0 +1,21 @@
+id: wrong_payment_url
+title: order-service deployed with a wrong PAYMENT_URL
+description: >
+  order-service is deployed with PAYMENT_URL pointing at a port nothing listens on.
+  payment-service itself is healthy; it just never receives the calls.
+inject:
+  - kind: deploy
+    service: order-service
+    version: 1.0.1
+    config: {PAYMENT_URL: "http://payment-service:8081"}
+undo:
+  - {kind: deploy, service: order-service, version: 1.0.0, reset: true}
+alert: {name: HighErrorRate, service: gateway-service}
+expected:
+  services: [order-service]
+  categories: [config_error]
+  root_cause: >
+    order-service was deployed with a wrong PAYMENT_URL (port 8081 instead of 8080), so
+    every payment call fails (connection refused) and order creation fails.
+    payment-service is healthy but receives no traffic.
+  fix: Set order-service's PAYMENT_URL back to http://payment-service:8080 (roll back the config).

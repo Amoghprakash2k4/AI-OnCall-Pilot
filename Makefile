@@ -3,7 +3,7 @@ export UV_PYTHON := 3.12
 
 COMPOSE_FILE := infra/docker-compose.yml
 
-.PHONY: install test lint format up down ps logs java-test urls investigate
+.PHONY: install test lint format up down ps logs java-test urls investigate inject eval report
 
 install:  ## Create .venv and install all dependencies (incl. dev)
 	uv sync
@@ -46,3 +46,12 @@ urls:  ## Where everything is
 
 investigate:  ## Run the agent: make investigate A=HighLatency S=gateway-service
 	uv run python -m agent.investigate --alert $(A) --service $(S)
+
+inject:  ## Inject one fault, wait for its alert, undo: make inject F=payment_latency [ARGS=--keep]
+	uv run python -m faults.inject $(F) $(ARGS)
+
+eval:  ## Run the eval (resumable): make eval N=flash-lite-t0.1 [ARGS="--repeats 1"]
+	uv run python -m eval.run --name $(N) $(ARGS)
+
+report:  ## Write eval/results/<N>/report.md: make report N=flash-lite-t0.1
+	uv run python -m eval.report eval/results/$(N)

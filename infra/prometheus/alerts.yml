@@ -40,3 +40,27 @@ groups:
         annotations:
           summary: "{{ $labels.service }} is down"
           description: "Prometheus has not been able to scrape {{ $labels.service }} for 30s."
+
+      - alert: HighMemoryUsage
+        # heap in use / max heap (pools with no max report -1 and are skipped)
+        expr: |
+          sum by (service) (jvm_memory_used_bytes{job="services", area="heap"})
+            /
+          sum by (service) (jvm_memory_max_bytes{job="services", area="heap"} > 0)
+            > 0.9
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High heap usage on {{ $labels.service }}"
+          description: "{{ $labels.service }}: {{ $value | humanizePercentage }} of the max heap is in use (threshold 90%)."
+
+      - alert: HighCpuUsage
+        # process_cpu_usage is relative to the CPUs the container may use (cpus: 2)
+        expr: max by (service) (process_cpu_usage{job="services"}) > 0.9
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.service }}"
+          description: "{{ $labels.service }}: CPU usage is {{ $value | humanizePercentage }} (threshold 90%)."

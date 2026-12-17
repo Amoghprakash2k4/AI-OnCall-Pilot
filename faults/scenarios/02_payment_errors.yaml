@@ -1,0 +1,18 @@
+id: payment_errors
+title: payment-service fails half of the charges
+description: >
+  payment-service starts returning 500 for 50% of charges (live change). order-service
+  fails those orders and its circuit breaker may open; gateway-service alerts.
+inject:
+  - {kind: http, method: PUT, url: "http://localhost:8092/admin/fault", json: {delayMs: 50, failureRate: 0.5}}
+undo:
+  - {kind: http, method: PUT, url: "http://localhost:8092/admin/fault", json: {delayMs: 50, failureRate: 0.0}}
+alert: {name: HighErrorRate, service: gateway-service}
+expected:
+  services: [payment-service]
+  categories: [downstream_failure, config_error]
+  root_cause: >
+    payment-service returns 5xx for about half of POST /charge calls (its failure rate was
+    set to 50% at runtime). order-service fails the affected orders (and its circuit
+    breaker to payment-service opens), so gateway-service returns 5xx.
+  fix: Restore payment-service's failure rate to 0 / revert the change; investigate payment-service's errors.

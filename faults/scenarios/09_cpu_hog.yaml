@@ -1,0 +1,17 @@
+id: cpu_hog
+title: payment-service CPU saturated by a runaway background job
+description: >
+  Busy-loop background threads in payment-service use all of its 2-CPU limit. Request
+  handling competes for CPU.
+inject:
+  - {kind: http, method: PUT, url: "http://localhost:8092/admin/chaos/cpu", json: {threads: 4}}
+undo:
+  - {kind: http, method: DELETE, url: "http://localhost:8092/admin/chaos/cpu"}
+alert: {name: HighCpuUsage, service: payment-service}
+expected:
+  services: [payment-service]
+  categories: [resource_exhaustion]
+  root_cause: >
+    payment-service's CPU is saturated (~100% of its limit) without a traffic increase or
+    deploy: something inside the process (a runaway background job) is burning CPU.
+  fix: Restart payment-service to stop it short-term; profile (thread dump) to find the hot threads.

@@ -20,7 +20,7 @@ from pydantic import BaseModel, ValidationError
 
 from agent.llm import LLMClient, LLMError, Message, create_llm_client
 from agent.llm.base import LLMResponse
-from agent.models import Alert, Diagnosis
+from agent.models import CATEGORY_GUIDE, Alert, Diagnosis
 
 # Low temperature: diagnosis is analysis, not creative writing. We want the same input
 # to give (nearly) the same answer, and the most-likely reading of the evidence.
@@ -31,7 +31,8 @@ DEFAULT_TEMPERATURE = 0.1
 MAX_LOG_LINES = 200
 MAX_LINE_CHARS = 500
 
-SYSTEM_PROMPT = """\
+SYSTEM_PROMPT = (
+    """\
 You are a senior Site Reliability Engineer doing first-response triage of a production \
 alert in a system of three services: gateway-service -> order-service -> payment-service \
 (order-service also uses a Postgres database).
@@ -50,19 +51,14 @@ toward the service or dependency where they start.
 "unknown" and confidence to 0.3 or lower. A wrong confident answer is worse than \
 an honest "unknown".
 5. Confidence: 0.8 or higher only when several independent lines point to the same cause.
-6. Categories:
-   - bad_deploy: errors start right after a new version or deploy appears in the logs.
-   - db_slow: slow queries, lock waits, statement timeouts, DB connection pool waits \
-caused by the database.
-   - downstream_failure: a called service is slow, down or erroring (timeouts, \
-connection refused, circuit breaker open).
-   - resource_exhaustion: memory, CPU, threads or connection pools used up without a \
-slower dependency causing it.
-   - config_error: wrong URL, credential, flag or setting.
-   - unknown: none of the above is clearly supported.
+6. Categories (by the mechanism of the fault):
+"""
+    + CATEGORY_GUIDE
+    + """
 
 Reply with a single JSON object matching the provided JSON Schema. No markdown, no text \
 outside the JSON."""
+)
 
 
 def build_user_message(alert: Alert, log_lines: list[str]) -> str:

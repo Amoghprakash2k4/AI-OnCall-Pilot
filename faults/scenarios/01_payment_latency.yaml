@@ -1,0 +1,18 @@
+id: payment_latency
+title: payment-service becomes slow (1.5 s per charge)
+description: >
+  An operator raises payment-service's processing delay live (no deploy). Every order
+  create waits ~1.5 s; the alert fires on gateway-service, two hops away.
+inject:
+  - {kind: http, method: PUT, url: "http://localhost:8092/admin/fault", json: {delayMs: 1500, failureRate: 0.0}}
+undo:
+  - {kind: http, method: PUT, url: "http://localhost:8092/admin/fault", json: {delayMs: 50, failureRate: 0.0}}
+alert: {name: HighLatency, service: gateway-service}
+expected:
+  services: [payment-service]
+  categories: [downstream_failure, config_error]   # the slowness is inside payment; it came from a live setting change
+  root_cause: >
+    payment-service takes ~1.5 s to process each charge (its processing delay was raised
+    from 50 ms to 1500 ms at runtime). order-service and gateway-service are slow only
+    because they wait for it.
+  fix: Restore payment-service's processing delay to normal (50 ms) / revert the setting change.

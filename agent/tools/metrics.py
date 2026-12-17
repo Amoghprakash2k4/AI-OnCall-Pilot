@@ -89,7 +89,8 @@ async def get_service_health(ctx: ToolContext, args: ServiceHealthInput) -> str:
     """Quick health check of one service over the last 2 minutes: up/down, running
     version and uptime (a small uptime means it restarted), request rate, 5xx error
     rate, p99 latency, latency of its outgoing calls per dependency, circuit breaker
-    states and (order-service) DB connection pool. A good first call for each service.
+    states, (order-service) DB connection pool, and resources: heap used, CPU usage,
+    time spent in GC pauses. A good first call for each service.
     """
     s = args.service
     sel = f'service="{s}", uri!~"/actuator.*"'
@@ -107,6 +108,10 @@ async def get_service_health(ctx: ToolContext, args: ServiceHealthInput) -> str:
         f'{{service="{s}", outcome!="SUCCESS"}}[2m]))',
         "breakers": f'resilience4j_circuitbreaker_state{{service="{s}"}} == 1',
         "pool": f'{{__name__=~"hikaricp_connections_(active|pending|max)", service="{s}"}}',
+        "heap": f'sum(jvm_memory_used_bytes{{service="{s}", area="heap"}})'
+        f' / sum(jvm_memory_max_bytes{{service="{s}", area="heap"}} > 0)',
+        "cpu": f'max(process_cpu_usage{{service="{s}"}})',
+        "gc": f'sum(rate(jvm_gc_pause_seconds_sum{{service="{s}"}}[2m]))',
     }
     results = dict(
         zip(
@@ -176,4 +181,8 @@ async def get_service_health(ctx: ToolContext, args: ServiceHealthInput) -> str:
             f"db pool: active {pool.get('active', 0):.0f} / max {pool.get('max', 0):.0f},"
             f" pending (waiting for a connection) {pool.get('pending', 0):.0f}"
         )
+    heap, cpu, gc = one("heap"), one("cpu"), one("gc")
+    if up == 1 and None not in (heap, cpu, gc):
+        # cpu: share of the CPUs the container may use; gc: share of time paused for GC
+        lines.append(f"resources: heap {heap:.0%} used, CPU {cpu:.0%}, GC pauses {gc:.1%} of time")
     return "\n".join(lines)
