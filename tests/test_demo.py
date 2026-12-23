@@ -287,6 +287,25 @@ def test_recordings_never_show_the_decision_before_the_diagnosis() -> None:
             assert e.get("event") not in ("approval_approved", "approval_rejected"), path
 
 
+def test_published_site_is_complete_and_up_to_date() -> None:
+    """docs/play/ is what GitHub Pages serves. It must hold every scenario, be in static
+    mode, and use the current page code (run `make site` after changing demo/static/)."""
+    site = Path("docs/play")
+    assert 'data-mode="static"' in (site / "index.html").read_text()
+    for name in ("app.js", "style.css"):
+        assert (site / "static" / name).read_text() == (Path("demo/static") / name).read_text()
+    index = json.loads((site / "recordings" / "index.json").read_text())
+    ids = [s["id"] for s in index["scenarios"]]
+    assert len(ids) == 10 and not index["live_enabled"]
+    for sid in ids:
+        assert json.loads((site / "recordings" / f"{sid}.json").read_text())["events"]
+    assert Path("docs/.nojekyll").exists()
+
+
+@pytest.mark.skipif(
+    not (recordings.DEFAULT_SOURCE / "state").exists(),
+    reason="the fix eval's state files are git-ignored (only on the machine that ran it)",
+)
 def test_static_site_export(tmp_path: Path) -> None:
     from demo.site import export
 
@@ -294,8 +313,4 @@ def test_static_site_export(tmp_path: Path) -> None:
     ids = export(out, recordings.DEFAULT_SOURCE)
     assert len(ids) == 10  # every scenario, including the ones the agent got wrong
     assert 'data-mode="static"' in (out / "index.html").read_text()
-    assert (out / "static" / "app.js").exists() and (tmp_path / "docs" / ".nojekyll").exists()
-    index = json.loads((out / "recordings" / "index.json").read_text())
-    assert not index["live_enabled"] and [s["id"] for s in index["scenarios"]] == ids
-    for sid in ids:
-        assert json.loads((out / "recordings" / f"{sid}.json").read_text())["events"]
+    assert (tmp_path / "docs" / ".nojekyll").exists()
