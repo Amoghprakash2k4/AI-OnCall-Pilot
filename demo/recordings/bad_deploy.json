@@ -211,30 +211,6 @@
    }
   },
   {
-   "type": "audit",
-   "t": 55,
-   "ts": "2026-12-17T14:38:31+00:00",
-   "actor": "eval-auto-approve",
-   "event": "approval_approved",
-   "details": {
-    "approval_id": "APR-a9ff21ab11",
-    "action": "rollback_deploy",
-    "service": "order-service"
-   }
-  },
-  {
-   "type": "audit",
-   "t": 55,
-   "ts": "2026-12-17T14:38:31+00:00",
-   "actor": "agent",
-   "event": "state_changed",
-   "details": {
-    "from": "awaiting_approval",
-    "to": "remediating",
-    "outcome": "Approved by eval-auto-approve; running rollback_deploy"
-   }
-  },
-  {
    "type": "step",
    "t": 55.0,
    "step": 5,
@@ -312,6 +288,30 @@
   },
   {
    "type": "audit",
+   "t": 55,
+   "ts": "2026-12-17T14:38:31+00:00",
+   "actor": "eval-auto-approve",
+   "event": "approval_approved",
+   "details": {
+    "approval_id": "APR-a9ff21ab11",
+    "action": "rollback_deploy",
+    "service": "order-service"
+   }
+  },
+  {
+   "type": "audit",
+   "t": 55,
+   "ts": "2026-12-17T14:38:31+00:00",
+   "actor": "agent",
+   "event": "state_changed",
+   "details": {
+    "from": "awaiting_approval",
+    "to": "remediating",
+    "outcome": "Approved by eval-auto-approve; running rollback_deploy"
+   }
+  },
+  {
+   "type": "audit",
    "t": 56,
    "ts": "2026-12-17T14:38:32+00:00",
    "actor": "remediation-server",
@@ -322,6 +322,17 @@
     "service": "order-service",
     "idempotency_key": "INC-20261217-143741-9f64/APR-a9ff21ab11"
    }
+  },
+  {
+   "type": "remediation",
+   "t": 67,
+   "ok": true,
+   "output": "Rolled back order-service back to version 1.0.0 with default config; healthy again after 10s."
+  },
+  {
+   "type": "phase",
+   "t": 67,
+   "phase": "verifying"
   },
   {
    "type": "audit",
@@ -345,17 +356,6 @@
     "to": "verifying",
     "outcome": "Rolled back order-service back to version 1.0.0 with default config; healthy again after 10s."
    }
-  },
-  {
-   "type": "remediation",
-   "t": 67,
-   "ok": true,
-   "output": "Rolled back order-service back to version 1.0.0 with default config; healthy again after 10s."
-  },
-  {
-   "type": "phase",
-   "t": 67,
-   "phase": "verifying"
   },
   {
    "type": "audit",

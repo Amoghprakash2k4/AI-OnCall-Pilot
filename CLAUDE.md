@@ -28,11 +28,17 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 | M5 | MCP servers | **Done** (2026-12-17): read-only servers, `--tools=local|mcp`, live parity |
 | M6 | Remediation with approval, durable runs, Slack | **Done** (2026-12-17): fix_resolved 7/10, 0 wrong actions; Slack verified live |
 | M7 | README, demo, resume polish | **Done** (2026-12-17): README, demo GIF + script, resume notes |
-| M8 | Public live demo (web console + VM deploy) | **Built** (2026-12-23): live run verified locally; Oracle VM install not yet done |
+| M8 | Public demo | **Done** (2026-12-24): GitHub Pages replay site docs/play/ (all 10 scenarios, visitor approves); live server version verified locally, not hosted |
 
-**M0-M7 done; M8 built.** Open follow-ups, in order:
-0. M8: the owner creates the Oracle VM and runs `bash deploy/setup-vm.sh` (deploy/README.md);
-   then verify a live run on the VM and put the public link in the README.
+**M0-M8 done** (M8 live hosting optional, paused). Open follow-ups, in order:
+0. Optional: host the LIVE demo (the Pages site already covers recruiters). Paused 2026-12-24: Oracle account exists; VCN `oncall-vcn` (wizard, public subnet,
+   ingress 80/443 added). Region has ONE availability domain and A1.Flex 2 OCPU/12 GB was "out of
+   capacity" in AD-1 and every fault domain. Owner chose to retry with 1 OCPU / 6 GB: BEFORE that,
+   slim the demo (lower loadgen RATE, smaller JVM mem_limit) so one core doesn't cause false alerts.
+   SSH key for the VM: ~/.ssh/oracle_oncall (public copy ~/Downloads/oracle_oncall.pub; upload the
+   file, pasting breaks it). The old instance (129.203.16.39) had an unknown key and was to be
+   terminated. Then `bash deploy/setup-vm.sh` (deploy/README.md), verify a live run, add the link to
+   the README.
 1. M4 regrade (judge rubric rev 2): `uv run python -m eval.run --name flash-lite-t0.1 --rejudge`,
    resumable, limited by Groq's ~200k tokens per rolling 24 h. 6/50 done on 2026-12-17. When
    all 50 are rev 2: `make report N=flash-lite-t0.1`, update the 64% in README, docs/resume.md,
@@ -49,6 +55,11 @@ From M8 (details: docs/milestones/M8-public-demo.md, deploy/README.md):
   eval/results/fix-flash-lite). Settings DEMO_* (access code, caps); demo/policy.yaml.
 - All docker ports now bind 127.0.0.1 (D-066). Runtime state in demo/state/ (git-ignored).
 - Links: `?code=` enables live runs; `?replay=<id>[&skip=1]` opens a replay.
+- GitHub Pages (like the Raft repo): `make site` -> docs/play/ (static mode: `<html data-mode=
+  "static">`, recordings/*.json + index.json, all 10 scenarios), docs/.nojekyll. Pages source =
+  branch main, folder /docs (set once in repo Settings > Pages). URL:
+  https://amoghprakash2k4.github.io/AI-OnCall-Pilot/play/ . Replays pause at the proposed action
+  for the visitor's Approve/Reject (Reject ends the replay with an honest "escalated" note).
 
 From M6 (details: docs/milestones/M6-remediation-and-slack.md):
 - Workflow `agent/incident.py` (IncidentRunner state machine; CLI run/watch/resume/approve/

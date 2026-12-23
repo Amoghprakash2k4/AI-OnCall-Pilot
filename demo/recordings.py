@@ -55,8 +55,6 @@ def build(scenario_id: str, source: Path) -> dict[str, Any]:
         seconds, because the audit log stores whole seconds."""
         return 5 + int((when - opened).total_seconds())
 
-    # Audit rows first: when an audit row and a main event share a second, the stable
-    # sort below keeps the main events (diagnosis -> decision -> fix) in their order.
     events: list[dict[str, Any]] = []
     for row in audit:
         details = json.loads(row["details"])
@@ -125,13 +123,32 @@ def build(scenario_id: str, source: Path) -> dict[str, Any]:
         }
     )
     events.append({"type": "phase", "t": closed_at + 1, "phase": "done"})
-    events.sort(key=lambda e: e["t"])  # stable: equal times keep the order above
+    # Audit timestamps are whole seconds, so a row often shares its second with the
+    # diagnosis. Within one second, rows that lead up to the decision go first and rows
+    # that follow it (approved, remediating, ...) go last: the page pauses at the
+    # diagnosis for the visitor to decide, and must not show the eval's decision before.
+    events.sort(key=lambda e: (e["t"], _rank(e)))  # stable for equal keys
+
     return {
         "scenario": scenario_id,
         "recorded_at": run["started_at"],
         "model": f"{run['provider']}/{run['model']}",
         "events": events,
     }
+
+
+BEFORE_DECISION = {"incident_opened", "approval_requested"}
+
+
+def _rank(event: dict[str, Any]) -> int:
+    """Order within one second: 0 = before the main events, 1 = main, 2 = after them."""
+    if event["type"] != "audit":
+        return 1
+    if event["event"] in BEFORE_DECISION:
+        return 0
+    if event["event"] == "state_changed" and event["details"].get("to") == "awaiting_approval":
+        return 0
+    return 2
 
 
 def load(directory: Path, scenario_id: str) -> dict[str, Any] | None:

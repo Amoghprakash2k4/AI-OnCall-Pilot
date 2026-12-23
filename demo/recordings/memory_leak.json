@@ -189,30 +189,6 @@
    }
   },
   {
-   "type": "audit",
-   "t": 48,
-   "ts": "2026-12-17T14:58:24+00:00",
-   "actor": "eval-auto-approve",
-   "event": "approval_approved",
-   "details": {
-    "approval_id": "APR-20449bc9c6",
-    "action": "restart_service",
-    "service": "order-service"
-   }
-  },
-  {
-   "type": "audit",
-   "t": 48,
-   "ts": "2026-12-17T14:58:24+00:00",
-   "actor": "agent",
-   "event": "state_changed",
-   "details": {
-    "from": "awaiting_approval",
-    "to": "remediating",
-    "outcome": "Approved by eval-auto-approve; running restart_service"
-   }
-  },
-  {
    "type": "step",
    "t": 48.0,
    "step": 4,
@@ -292,6 +268,30 @@
   },
   {
    "type": "audit",
+   "t": 48,
+   "ts": "2026-12-17T14:58:24+00:00",
+   "actor": "eval-auto-approve",
+   "event": "approval_approved",
+   "details": {
+    "approval_id": "APR-20449bc9c6",
+    "action": "restart_service",
+    "service": "order-service"
+   }
+  },
+  {
+   "type": "audit",
+   "t": 48,
+   "ts": "2026-12-17T14:58:24+00:00",
+   "actor": "agent",
+   "event": "state_changed",
+   "details": {
+    "from": "awaiting_approval",
+    "to": "remediating",
+    "outcome": "Approved by eval-auto-approve; running restart_service"
+   }
+  },
+  {
+   "type": "audit",
    "t": 49,
    "ts": "2026-12-17T14:58:25+00:00",
    "actor": "remediation-server",
@@ -302,6 +302,17 @@
     "service": "order-service",
     "idempotency_key": "INC-20261217-145741-61d3/APR-20449bc9c6"
    }
+  },
+  {
+   "type": "remediation",
+   "t": 61,
+   "ok": true,
+   "output": "Restarted order-service; healthy again after 10s."
+  },
+  {
+   "type": "phase",
+   "t": 61,
+   "phase": "verifying"
   },
   {
    "type": "audit",
@@ -325,17 +336,6 @@
     "to": "verifying",
     "outcome": "Restarted order-service; healthy again after 10s."
    }
-  },
-  {
-   "type": "remediation",
-   "t": 61,
-   "ok": true,
-   "output": "Restarted order-service; healthy again after 10s."
-  },
-  {
-   "type": "phase",
-   "t": 61,
-   "phase": "verifying"
   },
   {
    "type": "audit",

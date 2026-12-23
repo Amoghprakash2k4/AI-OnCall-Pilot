@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>On-Call Copilot: live demo</title>
   <meta name="description" content="An AI agent that investigates production incidents. Break a real system and watch it find the root cause.">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
   <header class="top">
@@ -39,7 +39,7 @@
     <!-- 1. scenarios -->
     <section class="panel scenarios" aria-labelledby="scen-h">
       <h2 id="scen-h"><span class="num">1</span> Break something</h2>
-      <p class="muted small" id="scen-hint">Pick a fault. <b>Replay</b> plays a recorded real run in about a minute.</p>
+      <p class="muted small" id="scen-hint">Pick a fault. <b>Replay</b> plays a recorded real run in about a minute and stops for you to approve the fix.</p>
       <ul class="scen-list" id="scen-list"></ul>
     </section>
 
@@ -75,7 +75,7 @@
 
     <!-- 3. live system + guard -->
     <aside class="side">
-      <section class="panel" aria-labelledby="health-h">
+      <section class="panel" id="health-panel" aria-labelledby="health-h">
         <h2 id="health-h"><span class="num">3</span> Live system <span class="muted small">(now)</span></h2>
         <div class="tiles" id="tiles"></div>
         <div class="alerts" id="alerts"></div>
@@ -114,6 +114,6 @@
     </li>
   </template>
 
-  <script src="/static/app.js"></script>
+  <script src="static/app.js"></script>
 </body>
 </html>

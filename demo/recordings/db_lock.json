@@ -186,18 +186,6 @@
    ]
   },
   {
-   "type": "audit",
-   "t": 55,
-   "ts": "2026-12-17T14:43:18+00:00",
-   "actor": "agent",
-   "event": "state_changed",
-   "details": {
-    "from": "investigating",
-    "to": "escalated",
-    "outcome": "No safe automatic action; needs a human. Suggested: Investigate slow database queries, locks, or database performance on PostgreSQL, and consider tuning the connection pool size or query performance."
-   }
-  },
-  {
    "type": "step",
    "t": 55.0,
    "step": 5,
@@ -244,6 +232,18 @@
     "proposed_action": null
    },
    "approval": null
+  },
+  {
+   "type": "audit",
+   "t": 55,
+   "ts": "2026-12-17T14:43:18+00:00",
+   "actor": "agent",
+   "event": "state_changed",
+   "details": {
+    "from": "investigating",
+    "to": "escalated",
+    "outcome": "No safe automatic action; needs a human. Suggested: Investigate slow database queries, locks, or database performance on PostgreSQL, and consider tuning the connection pool size or query performance."
+   }
   },
   {
    "type": "audit",

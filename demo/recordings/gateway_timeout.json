@@ -170,30 +170,6 @@
    }
   },
   {
-   "type": "audit",
-   "t": 39,
-   "ts": "2026-12-17T14:51:42+00:00",
-   "actor": "eval-auto-approve",
-   "event": "approval_approved",
-   "details": {
-    "approval_id": "APR-8adedc893e",
-    "action": "rollback_deploy",
-    "service": "gateway-service"
-   }
-  },
-  {
-   "type": "audit",
-   "t": 39,
-   "ts": "2026-12-17T14:51:42+00:00",
-   "actor": "agent",
-   "event": "state_changed",
-   "details": {
-    "from": "awaiting_approval",
-    "to": "remediating",
-    "outcome": "Approved by eval-auto-approve; running rollback_deploy"
-   }
-  },
-  {
    "type": "step",
    "t": 39.0,
    "step": 3,
@@ -273,6 +249,30 @@
   },
   {
    "type": "audit",
+   "t": 39,
+   "ts": "2026-12-17T14:51:42+00:00",
+   "actor": "eval-auto-approve",
+   "event": "approval_approved",
+   "details": {
+    "approval_id": "APR-8adedc893e",
+    "action": "rollback_deploy",
+    "service": "gateway-service"
+   }
+  },
+  {
+   "type": "audit",
+   "t": 39,
+   "ts": "2026-12-17T14:51:42+00:00",
+   "actor": "agent",
+   "event": "state_changed",
+   "details": {
+    "from": "awaiting_approval",
+    "to": "remediating",
+    "outcome": "Approved by eval-auto-approve; running rollback_deploy"
+   }
+  },
+  {
+   "type": "audit",
    "t": 40,
    "ts": "2026-12-17T14:51:43+00:00",
    "actor": "remediation-server",
@@ -285,17 +285,6 @@
    }
   },
   {
-   "type": "audit",
-   "t": 49,
-   "ts": "2026-12-17T14:51:52+00:00",
-   "actor": "remediation-server",
-   "event": "execution_succeeded",
-   "details": {
-    "idempotency_key": "INC-20261217-145108-e935/APR-8adedc893e",
-    "output": "Rolled back gateway-service back to version 1.0.0 with default config; healthy again after 8s."
-   }
-  },
-  {
    "type": "remediation",
    "t": 49,
    "ok": true,
@@ -305,6 +294,17 @@
    "type": "phase",
    "t": 49,
    "phase": "verifying"
+  },
+  {
+   "type": "audit",
+   "t": 49,
+   "ts": "2026-12-17T14:51:52+00:00",
+   "actor": "remediation-server",
+   "event": "execution_succeeded",
+   "details": {
+    "idempotency_key": "INC-20261217-145108-e935/APR-8adedc893e",
+    "output": "Rolled back gateway-service back to version 1.0.0 with default config; healthy again after 8s."
+   }
   },
   {
    "type": "audit",

@@ -11,6 +11,9 @@
 const PHASES = ["injecting", "waiting_alert", "investigating", "awaiting_approval", "remediating", "verifying", "closed"];
 const MAX_REPLAY_GAP = 4; // seconds: long real waits (alert timers, verification) are shortened
 const $ = (id) => document.getElementById(id);
+// Static mode (GitHub Pages, no server): <html data-mode="static">. Only replays, read
+// from recordings/*.json next to the page; no live runs, no live system panel.
+const STATIC = document.documentElement.dataset.mode === "static";
 
 const state = {
   info: null,
@@ -75,7 +78,7 @@ function banner(text, kind = "") {
 
 async function loadInfo() {
   try {
-    state.info = await api("/api/info");
+    state.info = STATIC ? await api("recordings/index.json") : await api("/api/info");
   } catch (e) {
     banner("The demo server isn't answering. Try again in a minute.", "warn");
     return;
@@ -86,6 +89,7 @@ async function loadInfo() {
 
 function liveRefusal() {
   const i = state.info;
+  if (STATIC) return "Live runs need the demo server; this page plays real recorded runs.";
   if (!i || !i.live_enabled) return "Live runs are off on this server right now. Replays still work.";
   if (!state.code) return "Live runs need the access code that's part of the link you were sent. You can watch replays.";
   if (i.runs_left_today <= 0) return "Today's live runs are used up (they reset at 00:00 UTC). Replays still work.";
@@ -97,7 +101,9 @@ function liveRefusal() {
 function renderBanner() {
   const i = state.info;
   if (!i) return;
-  if (i.busy && !i.current) {
+  if (STATIC) {
+    banner("These are real recorded runs of the agent, played back in your browser. Pick a fault on the left; the replay stops when the agent proposes a fix, and you decide whether to approve it.", "ok");
+  } else if (i.busy && !i.current) {
     banner("The system is resetting to a healthy state. Live runs open again in a few minutes; replays work now.", "warn");
   } else if (i.busy && state.mode !== "live") {
     const btn = el("button", "linklike", "Watch it live");
@@ -122,6 +128,7 @@ function renderScenarios() {
     node.querySelector(".scen-desc").textContent = s.description;
     node.querySelector(".scen-alert-name").textContent = `expected alert: ${s.alert.name} on ${s.alert.service}`;
     const live = node.querySelector(".act-live");
+    live.hidden = STATIC;
     live.disabled = Boolean(refusal);
     live.title = refusal || "Inject this fault into the real system (~5 min)";
     live.onclick = () => startLive(s.id);
@@ -189,7 +196,8 @@ async function decide(approve, buttons) {
 async function startReplay(id) {
   let rec;
   try {
-    rec = await api(`/api/recordings/${encodeURIComponent(id)}`);
+    const path = STATIC ? `recordings/${encodeURIComponent(id)}.json` : `/api/recordings/${encodeURIComponent(id)}`;
+    rec = await api(path);
   } catch (e) {
     banner(e.message, "warn");
     return;
@@ -206,6 +214,7 @@ function nextReplayEvent() {
   if (!r || r.i >= r.events.length) { replayFinished(); return; }
   const ev = r.events[r.i++];
   apply(ev);
+  if (ev.type === "diagnosis" && ev.approval) return; // wait for the visitor: replayDecide()
   const next = r.events[r.i];
   if (!next) { replayFinished(); return; }
   const speed = Number($("speed").value) || 1;
@@ -213,10 +222,32 @@ function nextReplayEvent() {
   r.timer = setTimeout(nextReplayEvent, gap * 1000 + 120);
 }
 
+// The visitor's Approve/Reject during a replay. Approve: the recording continues (in the
+// recorded run the eval approved it automatically). Reject: nothing runs, exactly as on
+// the live server, and the replay ends there.
+function replayDecide(approve, buttons) {
+  const r = state.replay;
+  if (!r) return;
+  buttons.forEach((b) => (b.disabled = true));
+  if (approve) {
+    r.approvedByVisitor = true;
+    r.timer = setTimeout(nextReplayEvent, 400);
+    return;
+  }
+  r.i = r.events.length;
+  const p = document.querySelector(".proposal .btns");
+  if (p) { p.textContent = ""; p.append(el("span", "small", "✕ rejected by you")); }
+  const c = card("outcome escalated", "Outcome");
+  c.querySelector(".card-h").append(el("span", "badge escalated", "Escalated to a human"));
+  c.append(el("div", "", "You rejected the action, so nothing runs: the incident goes to a human. On the live system the remediation server would also refuse this action without an approval. (In the recorded run it was approved; replay again to see what happened.)"));
+  setPhase("done");
+}
+
 function skipReplay() {
   const r = state.replay;
   if (!r) return;
   clearTimeout(r.timer);
+  r.skipping = true;
   while (r.i < r.events.length) apply(r.events[r.i++]);
   replayFinished();
 }
@@ -323,7 +354,10 @@ function apply(ev) {
       const p = document.querySelector(".proposal .btns");
       if (p) {
         p.textContent = "";
-        const who = ev.by === "eval-auto-approve" ? "auto-approved (this recording comes from the automated eval)" : `${ev.status} by ${ev.by}`;
+        const byYou = state.mode === "replay" && state.replay && state.replay.approvedByVisitor;
+        const who = byYou
+          ? "approved by you (in the recorded run, the eval approved it automatically)"
+          : ev.by === "eval-auto-approve" ? "auto-approved (this recording comes from the automated eval)" : `${ev.status} by ${ev.by}`;
         const icon = ev.status === "rejected" ? "✕ " : ev.status === "pending" ? "" : "✓ ";
         p.append(el("span", "small", icon + who));
       }
@@ -406,6 +440,12 @@ function renderDiagnosis(ev) {
     tick();
     clearInterval(state.countdown);
     state.countdown = setInterval(tick, 1000);
+  } else if (state.mode === "replay" && state.replay && !state.replay.skipping) {
+    const yes = el("button", "btn btn-approve", "Approve");
+    const no = el("button", "btn btn-reject", "Reject");
+    yes.onclick = () => replayDecide(true, [yes, no]);
+    no.onclick = () => replayDecide(false, [yes, no]);
+    btns.append(yes, no, el("span", "muted small", "Your call: nothing runs until a human approves."));
   } else {
     btns.append(el("span", "muted small", state.mode === "replay" ? "" : "Waiting for the visitor who started this run to decide…"));
   }
@@ -502,6 +542,10 @@ function init() {
   // Link straight to a replay: ?replay=bad_deploy (add &skip=1 to show it finished)
   if (params.get("replay")) startReplay(params.get("replay")).then(() => params.get("skip") && skipReplay());
   loadInfo();
+  if (STATIC) {
+    $("health-panel").hidden = true; // no live system behind a static page
+    return;
+  }
   connectEvents();
   pollHealth();
   setInterval(pollHealth, 5000);

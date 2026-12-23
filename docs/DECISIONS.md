@@ -746,3 +746,18 @@ server running. The load generator gets `restart: unless-stopped` (k6.js ends af
 on request. *Cloudflare quick tunnel*: the URL changes on every restart.
 **Consequences.** Free ARM capacity is sometimes unavailable at creation time; Oracle may
 reclaim instances that stay idle for a week (the demo's constant load usually prevents it).
+
+## D-068: The public demo is a GitHub Pages replay site; the live server is optional
+**Context.** Oracle's free ARM capacity was unavailable in the owner's single-AD region, and
+the owner asked for hosting "the same way as the Raft project" (GitHub Pages, no server).
+**Decision.** `demo/site.py` exports the same console in static mode to `docs/play/` with
+all 10 recorded scenarios; replays pause for the visitor to approve or reject the proposed
+action. The live server version (D-063 to D-067) stays in the repo for interviews or a
+future VM.
+**Alternatives rejected.** *Run the agent in the browser (as Raft does with TeaVM)*: it
+needs an LLM key, which would be public, and a real system to investigate. *Visitor brings
+their own API key*: still no system to investigate, and recruiters won't have keys.
+*A tunnel from the owner's Mac*: down whenever the Mac sleeps. *Only the 6 scenarios the
+live demo offers*: hiding the misses would contradict "measured, not hand-picked".
+**Consequences.** The public page shows recordings, labelled as such; it can't show a new
+run. `make site` after a new fix eval refreshes it.

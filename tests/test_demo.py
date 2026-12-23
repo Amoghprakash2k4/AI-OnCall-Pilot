@@ -270,3 +270,32 @@ async def test_a_whole_live_run_with_a_visitor_approval(setup) -> None:
     assert "approval_approved" in audit and "execution_succeeded" in audit
     assert "PUT fault/inject" in calls and "restart payment-service" in calls
     assert calls.index("restart payment-service") < calls.index("PUT fault/undo")
+
+
+# ------------------------------------------------------------------ static site (GitHub Pages)
+
+
+def test_recordings_never_show_the_decision_before_the_diagnosis() -> None:
+    """The page pauses at the diagnosis for the visitor to approve; nothing after it may
+    reveal the recorded decision early."""
+    for path in Path("demo/recordings").glob("*.json"):
+        events = json.loads(path.read_text())["events"]
+        types = [e["type"] for e in events]
+        diagnosis = types.index("diagnosis")
+        for e in events[:diagnosis]:
+            assert e["type"] != "decision", path
+            assert e.get("event") not in ("approval_approved", "approval_rejected"), path
+
+
+def test_static_site_export(tmp_path: Path) -> None:
+    from demo.site import export
+
+    out = tmp_path / "docs" / "play"
+    ids = export(out, recordings.DEFAULT_SOURCE)
+    assert len(ids) == 10  # every scenario, including the ones the agent got wrong
+    assert 'data-mode="static"' in (out / "index.html").read_text()
+    assert (out / "static" / "app.js").exists() and (tmp_path / "docs" / ".nojekyll").exists()
+    index = json.loads((out / "recordings" / "index.json").read_text())
+    assert not index["live_enabled"] and [s["id"] for s in index["scenarios"]] == ids
+    for sid in ids:
+        assert json.loads((out / "recordings" / f"{sid}.json").read_text())["events"]

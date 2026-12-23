@@ -9,12 +9,17 @@ evidence, and proposes one remediation (restart or rollback). A person approves 
 Slack button or the CLI; a separate, guarded MCP server executes it. It is measured by
 injecting 10 known faults into 3 Spring Boot services and grading its answers.
 
+▶️ **[Try it in your browser](https://amoghprakash2k4.github.io/AI-OnCall-Pilot/play/)**: pick a fault,
+watch the agent's real recorded investigation step by step (every tool call and what it
+returned), then approve or reject its proposed fix. All 10 scenarios, including the ones it
+got wrong. No install needed.
+
 ![demo: payment-service is stopped; the agent finds it, asks for approval, restarts it, verifies, writes the RCA](docs/demo.gif)
 
 *Real run, 4x speed: inject a fault, investigate, approve, restart, verify, RCA.*
 
-> Status: Milestones 0 to 7 done; M8 (public live demo: break the system in your browser
-> and approve the fix) is built, see [deploy/README.md](deploy/README.md). See
+> Status: Milestones 0 to 8 done. M8: the [browser demo](https://amoghprakash2k4.github.io/AI-OnCall-Pilot/play/)
+> (GitHub Pages, recorded runs) and a live version for a server ([deploy/README.md](deploy/README.md)). See
 > [Results](#results) for measured numbers.
 
 ## Results

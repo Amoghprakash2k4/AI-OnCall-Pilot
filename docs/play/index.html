@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="static">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>On-Call Copilot: live demo</title>
+  <meta name="description" content="An AI agent that investigates production incidents. Break a real system and watch it find the root cause.">
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>On-Call Copilot</h1>
+        <p class="tagline">An AI agent that investigates production incidents: it reads metrics, logs, traces and deploy history, names the root cause, and proposes a fix that a human approves.</p>
+      </div>
+    </div>
+    <nav class="links">
+      <a href="https://github.com/Amoghprakash2k4/AI-OnCall-Pilot" target="_blank" rel="noopener">Source on GitHub</a>
+      <button class="linklike" id="how-toggle" aria-expanded="false" aria-controls="how">How it works</button>
+    </nav>
+  </header>
+
+  <section class="how" id="how" hidden>
+    <ol>
+      <li><b>You break something.</b> A real fault is injected into 3 Spring Boot microservices (gateway → order → payment) running under steady traffic.</li>
+      <li><b>Prometheus fires an alert.</b> The agent gets only the alert. It doesn't know what was broken.</li>
+      <li><b>The agent investigates.</b> A hand-written tool-calling loop (no LangChain): at each step the LLM chooses one of 5 read-only tools (Prometheus metrics, Loki logs, Jaeger traces, deploy history, service health), reads the result and decides what to check next.</li>
+      <li><b>It submits a diagnosis</b> with evidence, and may propose 1 of 6 typed actions (restart or roll back one service).</li>
+      <li><b>You approve or reject.</b> A separate remediation server, which the LLM can't reach, checks the allow-list, rate limit and a single-use approval before it acts.</li>
+      <li><b>The system verifies</b> that the alerts clear, then the agent drafts a root-cause analysis (RCA).</li>
+    </ol>
+  </section>
+
+  <div class="banner" id="banner" role="status"></div>
+
+  <main class="grid">
+    <!-- 1. scenarios -->
+    <section class="panel scenarios" aria-labelledby="scen-h">
+      <h2 id="scen-h"><span class="num">1</span> Break something</h2>
+      <p class="muted small" id="scen-hint">Pick a fault. <b>Replay</b> plays a recorded real run in about a minute and stops for you to approve the fix.</p>
+      <ul class="scen-list" id="scen-list"></ul>
+    </section>
+
+    <!-- 2. the run -->
+    <section class="panel run" aria-labelledby="run-h">
+      <div class="run-head">
+        <h2 id="run-h"><span class="num">2</span> <span id="run-title">Watch the agent work</span></h2>
+        <div class="replay-ctl" id="replay-ctl" hidden>
+          <span class="tag tag-replay">Replay</span>
+          <label class="small muted">speed
+            <select id="speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+          </label>
+          <button class="btn btn-ghost btn-sm" id="skip">Skip to end</button>
+        </div>
+      </div>
+      <ol class="stepper" id="stepper">
+        <li data-phase="injecting">Inject</li>
+        <li data-phase="waiting_alert">Alert</li>
+        <li data-phase="investigating">Investigate</li>
+        <li data-phase="awaiting_approval">Approve</li>
+        <li data-phase="remediating">Fix</li>
+        <li data-phase="verifying">Verify</li>
+        <li data-phase="closed">RCA</li>
+      </ol>
+      <div class="phase-line" id="phase-line"></div>
+      <div id="feed" class="feed">
+        <div class="empty" id="empty">
+          <p>Nothing running yet.</p>
+          <p class="muted">Choose a scenario on the left. You'll see the alert, every tool call the agent makes and what it got back, its diagnosis, and the fix.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. live system + guard -->
+    <aside class="side">
+      <section class="panel" id="health-panel" aria-labelledby="health-h">
+        <h2 id="health-h"><span class="num">3</span> Live system <span class="muted small">(now)</span></h2>
+        <div class="tiles" id="tiles"></div>
+        <div class="alerts" id="alerts"></div>
+      </section>
+      <section class="panel" aria-labelledby="audit-h">
+        <h2 id="audit-h">Audit trail <span class="muted small">(guard decisions)</span></h2>
+        <ol class="audit" id="audit"><li class="muted small">Every approval, refusal and action is recorded here.</li></ol>
+      </section>
+    </aside>
+  </main>
+
+  <section class="panel scorecard" aria-labelledby="score-h">
+    <h2 id="score-h">How well does it work? <span class="muted small">Measured, not hand-picked</span></h2>
+    <div class="stats">
+      <div class="stat"><div class="stat-v">50/50</div><div class="stat-l">runs found the faulty service<br><span class="muted">10 injected faults × 5 runs</span></div></div>
+      <div class="stat"><div class="stat-v">64%</div><div class="stat-l">full root cause correct<br><span class="muted">graded by a second LLM; 68% after a hand audit</span></div></div>
+      <div class="stat"><div class="stat-v">7/10</div><div class="stat-l">incidents fixed end to end<br><span class="muted">0 wrong actions; misses were "escalate to a human"</span></div></div>
+      <div class="stat"><div class="stat-v">49 s</div><div class="stat-l">median investigation<br><span class="muted">4 steps, ~21k tokens</span></div></div>
+    </div>
+    <p class="muted small">Known weakness: it often stops at the symptom (e.g. "DB pool exhausted") instead of the cause behind it (a table lock), and it's overconfident. Replays are real runs recorded on 2026-12-17 with gemini-3.5-flash-lite; nothing in them is edited.</p>
+  </section>
+
+  <footer class="foot muted small">
+    Python agent and MCP servers · Java 17 / Spring Boot services · Prometheus · Loki · Jaeger · OpenTelemetry · SQLite · Gemini
+  </footer>
+
+  <template id="tpl-scen">
+    <li class="scen">
+      <div class="scen-title"></div>
+      <div class="scen-desc muted small"></div>
+      <div class="scen-alert small"><span class="dot dot-red"></span> <span class="scen-alert-name"></span></div>
+      <div class="scen-btns">
+        <button class="btn btn-primary btn-sm act-live">Run live</button>
+        <button class="btn btn-ghost btn-sm act-replay">Replay</button>
+      </div>
+    </li>
+  </template>
+
+  <script src="static/app.js"></script>
+</body>
+</html>

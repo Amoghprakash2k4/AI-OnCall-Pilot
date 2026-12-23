@@ -137,6 +137,26 @@ real ARM hardware.
 5. *Your replays: how do you know they're honest?*
 6. *Why does the demo have its own policy file, and what's different in it?*
 
-## 7. Decisions
+## 7. The GitHub Pages version (added 2026-12-24)
 
-D-063 to D-067 in `docs/DECISIONS.md`.
+Free ARM capacity on Oracle was unavailable, so the demo also ships as a static site, the
+way the Raft project's playground does: `make site` writes `docs/play/`, which GitHub
+Pages serves at `https://amoghprakash2k4.github.io/AI-OnCall-Pilot/play/`.
+
+- Same page, `data-mode="static"`: scenarios come from `recordings/index.json`, replays
+  from `recordings/<id>.json`; no live runs and no live-system panel.
+- All 10 scenarios, including the 5 escalations (3 of them misses): visitors see the
+  ground truth next to each outcome.
+- Replays **pause at the proposed action** for the visitor's Approve/Reject. Approve
+  continues the recording (labelled: "in the recorded run, the eval approved it
+  automatically"); Reject ends it, explaining that nothing runs without an approval.
+- Recordings order same-second audit rows around the decision (`_rank`), so nothing
+  before the pause reveals the recorded decision (tested).
+
+Why not fully in-browser like Raft (TeaVM): the agent needs an LLM API key, which can't
+be shipped in a public page, and a running system (3 JVMs, Prometheus, Loki, Jaeger) to
+investigate. A replay of real runs is the honest static equivalent.
+
+## 8. Decisions
+
+D-063 to D-068 in `docs/DECISIONS.md`.

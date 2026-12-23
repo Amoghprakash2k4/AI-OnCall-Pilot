@@ -188,30 +188,6 @@
    }
   },
   {
-   "type": "audit",
-   "t": 45,
-   "ts": "2026-12-17T14:33:01+00:00",
-   "actor": "eval-auto-approve",
-   "event": "approval_approved",
-   "details": {
-    "approval_id": "APR-16f62217bd",
-    "action": "restart_service",
-    "service": "payment-service"
-   }
-  },
-  {
-   "type": "audit",
-   "t": 45,
-   "ts": "2026-12-17T14:33:01+00:00",
-   "actor": "agent",
-   "event": "state_changed",
-   "details": {
-    "from": "awaiting_approval",
-    "to": "remediating",
-    "outcome": "Approved by eval-auto-approve; running restart_service"
-   }
-  },
-  {
    "type": "step",
    "t": 45.0,
    "step": 4,
@@ -291,6 +267,30 @@
   },
   {
    "type": "audit",
+   "t": 45,
+   "ts": "2026-12-17T14:33:01+00:00",
+   "actor": "eval-auto-approve",
+   "event": "approval_approved",
+   "details": {
+    "approval_id": "APR-16f62217bd",
+    "action": "restart_service",
+    "service": "payment-service"
+   }
+  },
+  {
+   "type": "audit",
+   "t": 45,
+   "ts": "2026-12-17T14:33:01+00:00",
+   "actor": "agent",
+   "event": "state_changed",
+   "details": {
+    "from": "awaiting_approval",
+    "to": "remediating",
+    "outcome": "Approved by eval-auto-approve; running restart_service"
+   }
+  },
+  {
+   "type": "audit",
    "t": 46,
    "ts": "2026-12-17T14:33:02+00:00",
    "actor": "remediation-server",
@@ -303,17 +303,6 @@
    }
   },
   {
-   "type": "audit",
-   "t": 54,
-   "ts": "2026-12-17T14:33:10+00:00",
-   "actor": "remediation-server",
-   "event": "execution_succeeded",
-   "details": {
-    "idempotency_key": "INC-20261217-143221-5ab1/APR-16f62217bd",
-    "output": "Restarted payment-service; healthy again after 8s."
-   }
-  },
-  {
    "type": "remediation",
    "t": 54,
    "ok": true,
@@ -323,6 +312,17 @@
    "type": "phase",
    "t": 54,
    "phase": "verifying"
+  },
+  {
+   "type": "audit",
+   "t": 54,
+   "ts": "2026-12-17T14:33:10+00:00",
+   "actor": "remediation-server",
+   "event": "execution_succeeded",
+   "details": {
+    "idempotency_key": "INC-20261217-143221-5ab1/APR-16f62217bd",
+    "output": "Restarted payment-service; healthy again after 8s."
+   }
   },
   {
    "type": "audit",
