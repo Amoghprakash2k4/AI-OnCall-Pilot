@@ -13,7 +13,9 @@ injecting 10 known faults into 3 Spring Boot services and grading its answers.
 
 *Real run, 4x speed: inject a fault, investigate, approve, restart, verify, RCA.*
 
-> Status: Milestones 0 to 7 done. See [Results](#results) for measured numbers.
+> Status: Milestones 0 to 7 done; M8 (public live demo: break the system in your browser
+> and approve the fix) is built, see [deploy/README.md](deploy/README.md). See
+> [Results](#results) for measured numbers.
 
 ## Results
 

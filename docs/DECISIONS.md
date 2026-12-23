@@ -691,3 +691,58 @@ RCA) and VHS renders it to `docs/demo.gif`, sped up 4x.
 full 4 minutes plus manual editing. *Mocked/replayed output*: a demo of an agent should be
 the agent; the README says it is a real run.
 **Consequences.** Needs `brew install vhs`; output differs slightly per run (live LLM).
+
+## D-063: Public demo = live runs behind an access code, replays for everyone
+**Context.** The owner wants a link recruiters can open and actually run. A live run takes
+~4-5 minutes, needs the one shared stack, and spends ~8 calls of a free Gemini quota.
+**Decision.** One page with two modes: anyone can watch replays of real recorded runs;
+starting a live run needs an access code in the link (`?code=`), and is capped per day
+(15), per visitor (3) and one at a time. When live runs aren't possible the page says why
+and offers replays.
+**Alternatives rejected.** *Open to anyone*: bots or one curious person empty the daily
+quota and the demo looks broken exactly when it matters. *Replays only*: not "runnable",
+which was the point. *A queue of visitors*: one stack, ~5 minutes a run; a queue would
+mostly be people waiting; watching someone else's run live is offered instead.
+**Consequences.** The code can leak; rotating it is one `.env` edit and a restart.
+
+## D-064: The web approval reuses the store's decision path, bound to the starter's token
+**Decision.** The Approve button calls `store.decide(approval_id, ..., by="web-visitor")`,
+exactly what the Slack button and CLI do; the remediation server's checks are unchanged.
+Only the browser holding the token returned by `POST /api/runs` may decide.
+**Alternatives rejected.** *Auto-approve in the demo*: hides the most important part (a
+human in the loop). *A new approval mechanism for the web*: a second path to keep secure.
+**Consequences.** A demo policy (`demo/policy.yaml`) raises the rate limit to 6/service/hour
+(several demos an hour may each restart payment) and shortens approvals to 3 minutes (a
+visitor who leaves doesn't hold the stack); the allow-list is identical.
+
+## D-065: Replays are rebuilt from the fix eval's saved incidents, not hand-written
+**Decision.** `demo/recordings.py` turns each scenario's SQLite file from
+`eval/results/fix-flash-lite/` into the same events a live run publishes; the JSON files
+are committed (the eval's own state files are git-ignored).
+**Alternatives rejected.** *Record a new run per scenario for the demo*: more quota, and no
+more honest than eval runs. *A scripted/simplified story*: an agent demo should show the
+agent's real calls and outputs.
+**Consequences.** Step times are approximate (steps store durations, not timestamps); the
+page shows that the eval's approval was automatic.
+
+## D-066: Every docker port binds to 127.0.0.1
+**Context.** Fault injection and remediation recreate containers with
+`docker compose -f infra/docker-compose.yml`, so a demo-only override file would be dropped
+whenever a service is restarted. Docker-published ports also bypass the host's INPUT firewall.
+**Decision.** Bind all host ports to 127.0.0.1 in the main compose file. Locally nothing
+changes (everything is reached via localhost); on the VM only Caddy (80/443) is public.
+**Alternatives rejected.** *An override file*: lost on the first restart (above). *Rely on
+the cloud firewall alone*: one misconfigured rule from exposing Prometheus and the
+payment fault endpoint.
+**Consequences.** Reaching Grafana from another machine needs an SSH tunnel.
+
+## D-067: Oracle Cloud Always Free VM, Caddy + sslip.io, systemd
+**Decision.** Host on an Oracle Ampere A1 VM (2 OCPU / 12 GB, $0). Caddy terminates HTTPS
+with an automatic certificate for `<ip>.sslip.io` (no domain needed); systemd starts the
+stack at boot (the Java services have `restart: "no"` on purpose) and keeps the demo
+server running. The load generator gets `restart: unless-stopped` (k6.js ends after 72 h).
+**Alternatives rejected.** *A paid VM (Hetzner) or cloud trial credits*: owner chose $0.
+*Kubernetes / a PaaS*: the faults are docker-compose actions; a PaaS can't stop a container
+on request. *Cloudflare quick tunnel*: the URL changes on every restart.
+**Consequences.** Free ARM capacity is sometimes unavailable at creation time; Oracle may
+reclaim instances that stay idle for a week (the demo's constant load usually prevents it).

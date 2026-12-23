@@ -1,0 +1,13 @@
+# The remediation policy for the public demo. Same allow-list as
+# mcp_servers/remediation/policy.yaml; two numbers differ because visitors take turns:
+#   - the rate limit allows more actions per service per hour (several demos in an hour
+#     may each restart payment-service);
+#   - an approval expires after 3 minutes, so a visitor who walks away doesn't hold the
+#     demo: the incident escalates to a human and the system resets.
+actions:
+  restart_service:
+    services: [gateway-service, order-service, payment-service]
+  rollback_deploy:
+    services: [gateway-service, order-service, payment-service]
+max_actions_per_service_per_hour: 6
+approval_ttl_minutes: 3

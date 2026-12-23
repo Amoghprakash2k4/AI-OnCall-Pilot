@@ -3,7 +3,7 @@ export UV_PYTHON := 3.12
 
 COMPOSE_FILE := infra/docker-compose.yml
 
-.PHONY: install test lint format up down ps logs java-test urls investigate inject eval report incident watch approve reject incidents slack eval-fix
+.PHONY: install test lint format up down ps logs java-test urls investigate inject eval report incident watch approve reject incidents slack eval-fix demo demo-recordings
 
 install:  ## Create .venv and install all dependencies (incl. dev)
 	uv sync
@@ -76,3 +76,9 @@ slack:  ## Run the Slack bot + alert watcher (setup: agent/slack/README.md)
 
 eval-fix:  ## The fix_resolved eval (M6): caffeinate -i make eval-fix N=fix-flash-lite
 	uv run python -m eval.fix --name $(N) $(ARGS)
+
+demo:  ## The public demo web console on :8000 (live runs need DEMO_ACCESS_CODE; deploy/README.md)
+	uv run python -m demo
+
+demo-recordings:  ## Rebuild demo/recordings/ (replays) from the fix_resolved eval's saved incidents
+	uv run python -m demo.recordings export

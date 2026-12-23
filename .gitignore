@@ -64,3 +64,6 @@ eval/results/*/results.before-rejudge.jsonl
 # M6: incident database (SQLite) and RCA drafts
 agent/state/
 incidents/
+
+# Public demo (demo/): runtime state (incident DB, deploy log, usage counters, RCAs)
+demo/state/

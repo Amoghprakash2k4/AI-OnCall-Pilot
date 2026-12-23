@@ -2,7 +2,8 @@
 #   make up     build and start everything
 #   make down   stop everything
 # Host ports: gateway 8090, order 8091, payment 8092, Grafana 3001, Prometheus 9090,
-#             Loki 3100, Jaeger UI 16686, Postgres 5433.
+#             Loki 3100, Jaeger UI 16686, Postgres 5433. All bound to 127.0.0.1 only: on the
+#             public demo VM (deploy/) nothing but the demo page may be reachable.
 name: oncall
 
 # Settings shared by the three Java services (a YAML anchor, merged in with <<: *java).
@@ -38,7 +39,7 @@ services:
       context: ../services
       args: { SERVICE: gateway-service }
     image: oncall/gateway-service:local
-    ports: ["8090:8080"]
+    ports: ["127.0.0.1:8090:8080"]
     env_file:
       - path: env/gateway-service.env
       - path: runtime/gateway-service.env
@@ -55,7 +56,7 @@ services:
       context: ../services
       args: { SERVICE: order-service }
     image: oncall/order-service:local
-    ports: ["8091:8080"]
+    ports: ["127.0.0.1:8091:8080"]
     env_file:
       - path: env/order-service.env
       - path: runtime/order-service.env
@@ -75,7 +76,7 @@ services:
       context: ../services
       args: { SERVICE: payment-service }
     image: oncall/payment-service:local
-    ports: ["8092:8080"]
+    ports: ["127.0.0.1:8092:8080"]
     env_file:
       - path: env/payment-service.env
       - path: runtime/payment-service.env
@@ -90,7 +91,7 @@ services:
       POSTGRES_DB: orders
       POSTGRES_USER: orders
       POSTGRES_PASSWORD: orders
-    ports: ["5433:5432"]
+    ports: ["127.0.0.1:5433:5432"]
     networks: [oncall]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U orders -d orders"]
@@ -108,12 +109,12 @@ services:
 
   jaeger:
     image: jaegertracing/jaeger:2.23.0
-    ports: ["16686:16686"]   # UI + query API
+    ports: ["127.0.0.1:16686:16686"]   # UI + query API
     networks: [oncall]
 
   loki:
     image: grafana/loki:3.7.11
-    ports: ["3100:3100"]
+    ports: ["127.0.0.1:3100:3100"]
     networks: [oncall]
 
   prometheus:
@@ -125,7 +126,7 @@ services:
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
-    ports: ["9090:9090"]
+    ports: ["127.0.0.1:9090:9090"]
     networks: [oncall]
 
   grafana:
@@ -139,13 +140,14 @@ services:
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
-    ports: ["3001:3000"]
+    ports: ["127.0.0.1:3001:3000"]
     networks: [oncall]
     depends_on: [prometheus, loki, jaeger]
 
   # ---------------- traffic
   loadgen:
     image: grafana/k6:2.4.0
+    restart: unless-stopped   # k6.js ends after 72 h; the demo VM needs traffic for weeks
     command: ["run", "--quiet", "/scripts/k6.js"]
     environment:
       BASE_URL: http://gateway-service:8080

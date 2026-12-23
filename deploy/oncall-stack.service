@@ -1,0 +1,21 @@
+# Starts the demo stack (3 services, Postgres, Prometheus, Loki, Jaeger, Grafana, load)
+# at boot. The Java services have `restart: "no"` on purpose (a stopped service is a fault
+# to find), so Docker alone wouldn't bring them back after a reboot.
+# Installed by deploy/setup-vm.sh, which fills in __REPO__ and __USER__.
+[Unit]
+Description=On-Call Copilot demo stack (docker compose)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=__USER__
+WorkingDirectory=__REPO__
+ExecStart=/usr/bin/docker compose -f infra/docker-compose.yml up -d
+ExecStop=/usr/bin/docker compose -f infra/docker-compose.yml stop
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

@@ -28,8 +28,11 @@ explain every file in an interview, so prefer simple, explicit code over clever 
 | M5 | MCP servers | **Done** (2026-12-17): read-only servers, `--tools=local|mcp`, live parity |
 | M6 | Remediation with approval, durable runs, Slack | **Done** (2026-12-17): fix_resolved 7/10, 0 wrong actions; Slack verified live |
 | M7 | README, demo, resume polish | **Done** (2026-12-17): README, demo GIF + script, resume notes |
+| M8 | Public live demo (web console + VM deploy) | **Built** (2026-12-23): live run verified locally; Oracle VM install not yet done |
 
-**All milestones done.** Open follow-ups, in order:
+**M0-M7 done; M8 built.** Open follow-ups, in order:
+0. M8: the owner creates the Oracle VM and runs `bash deploy/setup-vm.sh` (deploy/README.md);
+   then verify a live run on the VM and put the public link in the README.
 1. M4 regrade (judge rubric rev 2): `uv run python -m eval.run --name flash-lite-t0.1 --rejudge`,
    resumable, limited by Groq's ~200k tokens per rolling 24 h. 6/50 done on 2026-12-17. When
    all 50 are rev 2: `make report N=flash-lite-t0.1`, update the 64% in README, docs/resume.md,
@@ -38,6 +41,14 @@ explain every file in an interview, so prefer simple, explicit code over clever 
    via brew) when the output changes; the stack must be up and quiet.
 3. Experiments: prompt v2 (dig past the symptom; restart resets runtime state, which would
    fix the 3 fix_resolved misses), temperature, Groq as agent, eval with `--tools mcp`.
+
+From M8 (details: docs/milestones/M8-public-demo.md, deploy/README.md):
+- `demo/` package: aiohttp server on 127.0.0.1:8000 (`make demo`), SSE events, live runs
+  via the real IncidentRunner with a web Approve button (store.decide, by=web-visitor),
+  replays from `demo/recordings/*.json` (`make demo-recordings` rebuilds them from
+  eval/results/fix-flash-lite). Settings DEMO_* (access code, caps); demo/policy.yaml.
+- All docker ports now bind 127.0.0.1 (D-066). Runtime state in demo/state/ (git-ignored).
+- Links: `?code=` enables live runs; `?replay=<id>[&skip=1]` opens a replay.
 
 From M6 (details: docs/milestones/M6-remediation-and-slack.md):
 - Workflow `agent/incident.py` (IncidentRunner state machine; CLI run/watch/resume/approve/

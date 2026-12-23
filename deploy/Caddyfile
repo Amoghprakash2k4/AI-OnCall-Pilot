@@ -1,0 +1,13 @@
+# Caddy: HTTPS for the demo. It gets a Let's Encrypt certificate for the domain by itself
+# and forwards every request to the demo server, adding X-Forwarded-For (the visitor's IP,
+# used for the per-visitor limit). Nothing else on the VM is reachable from outside.
+# deploy/setup-vm.sh fills in __DOMAIN__.
+__DOMAIN__ {
+	reverse_proxy 127.0.0.1:8000 {
+		flush_interval -1
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
