@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On-Call Copilot</title>
+<meta name="description" content="An AI agent that investigates production incidents: it reads metrics, logs, traces and deploy history, names the root cause, and proposes a fix that a human approves. Hand-written tool-calling loop, measured on 10 injected faults.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ececea);--plane:light-dark(#e6e6e2,#2b2b29);--mute:light-dark(#5d5d58,#a6a6a0);--rule:light-dark(#d8d8d4,#3a3a37);--acc:#f0605a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Hanken Grotesk",system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:clamp(28px,5vw,72px) max(5vw,16px)}
+h1{font-weight:500;font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 14px;max-width:18ch}
+h2{font-weight:500;font-size:24px;margin:40px 0 12px}
+p{max-width:66ch;margin:0 0 12px}
+.lede{font-size:18px;color:var(--mute)}
+a{color:inherit}
+code{font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.card{display:block;text-decoration:none;background:var(--plane);border-radius:6px;padding:18px 20px;border-top:4px solid transparent}
+.card:hover,.card:focus-visible{border-top-color:var(--acc);outline:none}
+.card b{display:block;font-size:17px;margin-bottom:4px}
+.card span{font-size:15px;color:var(--mute)}
+.card.main{border-top-color:var(--acc)}
+ul.facts{padding-left:1.1em;margin:0}
+ul.facts li{margin:4px 0}
+ol.flow{padding-left:1.3em;margin:0;max-width:70ch}
+ol.flow li{margin:6px 0}
+footer{border-top:1px solid var(--rule);margin-top:48px;padding-top:16px;font-size:14px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>On-Call Copilot</h1>
+  <p class="lede">An AI agent that investigates production incidents. When a Prometheus alert fires, it queries metrics, logs, traces and deploy history through tool calls, names the root cause with evidence, and proposes a fix that a human approves. The agent loop is hand-written (no LangChain), and it is measured by injecting 10 known faults into 3 Spring Boot microservices.</p>
+
+  <h2>Start here</h2>
+  <div class="grid">
+    <a class="card main" href="play/"><b>Try it in your browser →</b><span>Pick a fault, watch the agent's real recorded investigation step by step, then approve or reject its fix. All 10 scenarios, including the ones it got wrong. Nothing to install.</span></a>
+    <a class="card main" href="play/?replay=bad_deploy"><b>A bad deploy, two services away →</b><span>The alert fires on the gateway; the agent traces it to a NullPointerException in a fresh order-service deploy and proposes a rollback.</span></a>
+    <a class="card" href="https://github.com/Amoghprakash2k4/AI-OnCall-Pilot"><b>Source code and README</b><span>Quick start, architecture, results, and how to run the live console on your own machine.</span></a>
+    <a class="card" href="https://github.com/Amoghprakash2k4/AI-OnCall-Pilot/blob/main/eval/results/flash-lite-t0.1/report.md"><b>The evaluation report</b><span>50 graded runs: per-scenario results, confidence calibration, and every run that wasn't correct, with the judge's reasoning.</span></a>
+    <a class="card" href="https://github.com/Amoghprakash2k4/AI-OnCall-Pilot/tree/main/docs/milestones"><b>How it was built</b><span>One explanation per milestone, from the first LLM call to the public demo, with diagrams and interview questions.</span></a>
+    <a class="card" href="https://github.com/Amoghprakash2k4/AI-OnCall-Pilot/blob/main/docs/DECISIONS.md"><b>Design decisions</b><span>Every decision, the alternatives and why they were rejected.</span></a>
+  </div>
+
+  <h2>How an incident goes</h2>
+  <ol class="flow">
+    <li><b>An alert fires.</b> The agent gets only the alert, e.g. <code>HighErrorRate on gateway-service</code>.</li>
+    <li><b>It investigates.</b> At each step the LLM picks one of 5 read-only tools (Prometheus, Loki, Jaeger, deploy history, service health), reads the result and decides what to check next, within a step and token budget.</li>
+    <li><b>It submits a diagnosis</b> as a typed tool call: root-cause service, category, confidence, evidence, and at most one of 6 allowed actions (restart or roll back one service).</li>
+    <li><b>A human approves.</b> A separate remediation server, which the LLM can't reach, checks the allow-list, a rate limit, and a single-use approval bound to that exact action, then acts.</li>
+    <li><b>It verifies and writes up.</b> The incident counts as resolved only once the alerts clear and stay clear; then the agent drafts the RCA.</li>
+  </ol>
+
+  <h2>In numbers</h2>
+  <ul class="facts">
+    <li>Faulty service found in 50 of 50 runs (10 injected faults × 5 runs, exact match, no LLM grading)</li>
+    <li>Full root cause correct in 64% (graded by a second LLM; 68% after a hand audit). It often stops at the symptom</li>
+    <li>Fixed end to end in 7 of 10 incidents, with 0 wrong actions: the misses escalated to a human</li>
+    <li>Median investigation: 4 steps, 49 s, ~21k tokens, on a free-tier model (Gemini 3.5 Flash-Lite)</li>
+  </ul>
+
+  <footer>Built as a learning project by Amogh P. Python agent and MCP servers · Java 17 / Spring Boot services · Prometheus · Loki · Jaeger · OpenTelemetry.</footer>
+</div>
+</body>
+</html>

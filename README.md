@@ -9,6 +9,8 @@ evidence, and proposes one remediation (restart or rollback). A person approves 
 Slack button or the CLI; a separate, guarded MCP server executes it. It is measured by
 injecting 10 known faults into 3 Spring Boot services and grading its answers.
 
+🌐 **Website: [amoghprakash2k4.github.io/AI-OnCall-Pilot](https://amoghprakash2k4.github.io/AI-OnCall-Pilot/)**
+
 ▶️ **[Try it in your browser](https://amoghprakash2k4.github.io/AI-OnCall-Pilot/play/)**: pick a fault,
 watch the agent's real recorded investigation step by step (every tool call and what it
 returned), then approve or reject its proposed fix. All 10 scenarios, including the ones it
@@ -125,6 +127,19 @@ make slack                                       # the same in Slack (agent/slac
 caffeinate -i make eval N=my-run                 # diagnosis eval: 10 scenarios x 5 (~85 min)
 caffeinate -i make eval-fix N=my-fix             # fix_resolved eval (~1 h)
 ```
+
+### The demo console (localhost web page)
+
+```bash
+make up                                          # the stack, as above
+DEMO_ACCESS_CODE=local make demo                 # http://127.0.0.1:8000/?code=local
+```
+
+The same page as the [browser demo](https://amoghprakash2k4.github.io/AI-OnCall-Pilot/play/),
+with **Run live**: it injects the fault into the real services, streams the agent's steps as
+they happen, waits for you to click **Approve**, and shows the service recover. Also shows
+each service's live error rate, p99 and heap. ~4-5 minutes a run; Ctrl+C stops it.
+To host it on a server: [deploy/README.md](deploy/README.md).
 
 Showing it to someone in 3 minutes: [docs/demo.md](docs/demo.md).
 
