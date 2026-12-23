@@ -131,8 +131,8 @@ caffeinate -i make eval-fix N=my-fix             # fix_resolved eval (~1 h)
 ### The demo console (localhost web page)
 
 ```bash
-make up                                          # the stack, as above
-DEMO_ACCESS_CODE=local make demo                 # http://127.0.0.1:8000/?code=local
+python3 main.py          # starts Docker + the stack, waits until healthy, opens http://127.0.0.1:8000
+python3 main.py --stop   # stops the stack afterwards
 ```
 
 The same page as the [browser demo](https://amoghprakash2k4.github.io/AI-OnCall-Pilot/play/),

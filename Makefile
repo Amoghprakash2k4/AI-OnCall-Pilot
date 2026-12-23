@@ -3,7 +3,7 @@ export UV_PYTHON := 3.12
 
 COMPOSE_FILE := infra/docker-compose.yml
 
-.PHONY: install test lint format up down ps logs java-test urls investigate inject eval report incident watch approve reject incidents slack eval-fix demo demo-recordings site
+.PHONY: install test lint format up down ps logs java-test urls investigate inject eval report incident watch approve reject incidents slack eval-fix demo demo-recordings site live
 
 install:  ## Create .venv and install all dependencies (incl. dev)
 	uv sync
@@ -85,3 +85,6 @@ demo-recordings:  ## Rebuild demo/recordings/ (replays) from the fix_resolved ev
 
 site:  ## Rebuild docs/play/ (the GitHub Pages demo: replays, no server) after a new fix eval
 	uv run python -m demo.site
+
+live:  ## The live demo on this Mac in one command (same as: python3 main.py)
+	uv run python main.py

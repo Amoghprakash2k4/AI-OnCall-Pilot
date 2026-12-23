@@ -270,6 +270,7 @@ async def test_a_whole_live_run_with_a_visitor_approval(setup) -> None:
     assert "approval_approved" in audit and "execution_succeeded" in audit
     assert "PUT fault/inject" in calls and "restart payment-service" in calls
     assert calls.index("restart payment-service") < calls.index("PUT fault/undo")
+    assert not live.marker.exists()  # the run finished and cleaned up
 
 
 # ------------------------------------------------------------------ static site (GitHub Pages)
@@ -314,3 +315,21 @@ def test_static_site_export(tmp_path: Path) -> None:
     assert len(ids) == 10  # every scenario, including the ones the agent got wrong
     assert 'data-mode="static"' in (out / "index.html").read_text()
     assert (tmp_path / "docs" / ".nojekyll").exists()
+
+
+async def test_a_run_cut_short_is_undone_at_the_next_start(setup) -> None:
+    """The server stopped mid-run (marker left behind) before any alert fired: the next
+    start must undo the fault anyway."""
+    demo, settings, live, http, calls = setup
+    live.marker.parent.mkdir(parents=True, exist_ok=True)
+    live.marker.write_text("payment_down")
+    await live.recover()
+    await asyncio.wait_for(live.task, timeout=10)
+    assert "PUT fault/undo" in calls
+    assert not live.marker.exists()
+
+
+async def test_a_clean_start_does_nothing(setup) -> None:
+    demo, settings, live, http, calls = setup
+    await live.recover()  # no marker, no alerts: nothing to do
+    assert live.task is None and "PUT fault/undo" not in calls

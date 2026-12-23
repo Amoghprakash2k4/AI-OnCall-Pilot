@@ -129,6 +129,9 @@ class LiveDemo:
         self.http = http
         state = demo.state_dir
         self.history = state / "deploys.jsonl"  # fresh per run: see _run
+        # Exists from the moment a fault is injected until it has been undone. Left behind
+        # = the server stopped mid-run, so the fault may still be in place: see recover().
+        self.marker = state / "run-in-progress"
         # The agent, the rollback tool and the remediation server (a subprocess: these
         # paths reach it as environment variables) all use the demo's own files.
         self.settings = settings.model_copy(
@@ -165,9 +168,14 @@ class LiveDemo:
             return False
 
     async def recover(self) -> None:
-        """At server start: if alerts are active, a run was probably cut short by a
-        restart and left its fault in place. Undo every scenario so visitors start clean.
+        """At server start, undo a fault a previous run may have left in place: when the
+        run-in-progress marker is still there (stopped mid-run, even before any alert
+        fired), or when an alert is firing. Visitors then start from a clean system.
         After a reboot Prometheus may still be starting: wait for it (up to 2 minutes)."""
+        if self.marker.exists():
+            log.warning("a run was cut short (%s): undoing every scenario", self.marker.read_text())
+            self.task = asyncio.create_task(self._reset_all())
+            return
         for _ in range(24):
             try:
                 alerts = await active_alerts(self.http, str(self.settings.prometheus_url))
@@ -186,6 +194,7 @@ class LiveDemo:
         self.hub.new_run()
         self.hub.publish("phase", phase="resetting")
         await self._undo_everything()
+        self.marker.unlink(missing_ok=True)
         self.hub.publish("phase", phase="done")
 
     def start(self, scenario_id: str) -> str:
@@ -216,6 +225,8 @@ class LiveDemo:
     async def _run(self, s: Scenario) -> None:
         hub = self.hub
         hub.publish("run", scenario=scenario_info(s))
+        self.marker.parent.mkdir(parents=True, exist_ok=True)
+        self.marker.write_text(s.id)  # before injecting: a crash from here on is recoverable
         self.history.parent.mkdir(parents=True, exist_ok=True)
         self.history.unlink(missing_ok=True)  # old demos' deploys would mislead the agent
         audit_task: asyncio.Task | None = None
@@ -262,6 +273,7 @@ class LiveDemo:
             self.token = None
             hub.publish("phase", phase="resetting")
             await self._reset(s)
+            self.marker.unlink(missing_ok=True)
             hub.publish("phase", phase="done")
 
     async def _follow(self) -> None:
