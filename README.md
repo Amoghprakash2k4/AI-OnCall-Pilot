@@ -16,6 +16,8 @@ watch the agent's real recorded investigation step by step (every tool call and 
 returned), then approve or reject its proposed fix. All 10 scenarios, including the ones it
 got wrong. No install needed.
 
+🖥️ **Run it live on your machine:** `python3 main.py`, see [Run the live demo](#run-the-live-demo-on-your-machine).
+
 ![demo: payment-service is stopped; the agent finds it, asks for approval, restarts it, verifies, writes the RCA](docs/demo.gif)
 
 *Real run, 4x speed: inject a fault, investigate, approve, restart, verify, RCA.*
@@ -128,18 +130,61 @@ caffeinate -i make eval N=my-run                 # diagnosis eval: 10 scenarios 
 caffeinate -i make eval-fix N=my-fix             # fix_resolved eval (~1 h)
 ```
 
-### The demo console (localhost web page)
+## Run the live demo on your machine
+
+The web console from the [browser demo](https://amoghprakash2k4.github.io/AI-OnCall-Pilot/play/),
+but live: **Run live** injects a real fault into the running services, streams the agent's
+steps as they happen, waits for you to click **Approve**, and shows the service recover,
+next to each service's live error rate, p99 latency and heap.
+
+**Needs:** Docker Desktop, [uv](https://docs.astral.sh/uv/) (`brew install uv`), and a free
+Gemini API key in `.env` (`cp .env.example .env`, then set `GEMINI_API_KEY`).
+
+### Start
 
 ```bash
-python3 main.py          # starts Docker + the stack, waits until healthy, opens http://127.0.0.1:8000
-python3 main.py --stop   # stops the stack afterwards
+python3 main.py
 ```
 
-The same page as the [browser demo](https://amoghprakash2k4.github.io/AI-OnCall-Pilot/play/),
-with **Run live**: it injects the fault into the real services, streams the agent's steps as
-they happen, waits for you to click **Approve**, and shows the service recover. Also shows
-each service's live error rate, p99 and heap. ~4-5 minutes a run; Ctrl+C stops it.
-To host it on a server: [deploy/README.md](deploy/README.md).
+One command, like a Spring Boot `MainApplication`. It switches to the project's Python 3.12
+environment, starts Docker Desktop if needed, starts the stack (3 services, Postgres,
+Prometheus, Loki, Jaeger, Grafana, load generator), waits until the services are healthy,
+then opens **http://127.0.0.1:8000/?code=local** in your browser. The first start builds
+the Java images and takes a few minutes; later starts take under a minute.
+
+### Use
+
+1. Click **Run live** on a fault, e.g. *payment-service is down*.
+2. After 1-2 minutes the alert fires and the agent starts; click any tool call to see what
+   it returned.
+3. When it proposes a fix, click **Approve** (or **Reject**). Nothing runs until you do.
+4. Watch the service recover, compare the outcome with the ground truth, read the RCA.
+
+A run takes ~4-5 minutes and ~8 Gemini calls; the page allows 15 live runs a day.
+**Replay** plays a recorded real run instantly, with no LLM calls.
+
+### Stop
+
+| What | How |
+|---|---|
+| The web page | **Ctrl+C** in the terminal running `main.py` |
+| The services (Docker containers) | `python3 main.py --stop` (same as `make down`) |
+| Docker Desktop itself | quit it from the menu bar whale icon (optional) |
+
+Stopping in the middle of a run is safe: the next `python3 main.py` undoes the injected
+fault before accepting new runs.
+
+### If something goes wrong
+
+- **"The system is still recovering"**: alerts from the last run or a fresh start are
+  still clearing; wait a minute and click again.
+- **Port 8000 in use**: another console is still running; stop it with Ctrl+C in its
+  terminal, or `lsof -ti :8000 | xargs kill`.
+- **A service never becomes healthy**: `make logs S=order-service` shows why.
+- **Gemini errors (quota)**: the free tier has daily limits; the run stops and is handed
+  to a human. Replays still work.
+
+To host the console on a server instead: [deploy/README.md](deploy/README.md).
 
 Showing it to someone in 3 minutes: [docs/demo.md](docs/demo.md).
 
